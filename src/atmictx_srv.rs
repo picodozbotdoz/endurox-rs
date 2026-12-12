@@ -867,8 +867,12 @@ impl AtmiCtx {
         let c_fn =
             CString::new(fn_nm).map_err(|_| AtmiError::new(raw::TPEINVAL, "fn_nm contains NUL"))?;
 
+        // The native declaration spells both names `char *` although the
+        // function does not mutate them; the caller only ever holds `&str`.
         #[cfg(not(feature = "ctx-send"))]
-        let rc = unsafe { raw::tpadvertise_full(c_svc.as_ptr(), p_func, c_fn.as_ptr()) };
+        let rc = unsafe {
+            raw::tpadvertise_full(c_svc.as_ptr() as *mut c_char, p_func, c_fn.as_ptr() as *mut c_char)
+        };
 
         #[cfg(feature = "ctx-send")]
         let rc = unsafe {

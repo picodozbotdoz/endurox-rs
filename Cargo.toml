@@ -45,15 +45,17 @@ ctx-send = []      # enable to make AtmiCtx: Send & !Sync
 async = ["ctx-send"] # runtime-neutral reply demux; needs a driver feature to be useful
 async-io = ["async", "dep:async-io"] # executor-independent async-io adapter
 tokio = ["async", "dep:tokio"] # Tokio-native reply-fd adapter
-# Distributed lock manager service APIs (tpdlm*). Requires a native Enduro/X
-# built with the DLM API (xatmi.h declares tpdlmmkcall and friends, and the
-# DLM field table provides the EX_DLM_* macros). Stock runtime packages do
-# not ship it; leave this off when linking against them. Without the feature
-# the module still compiles in automatically when build.rs detects the native
-# DLM field table.
+# Advisory opt-ins for the DLM (tpdlm*) and Saga (tpsaga*) modules. The build
+# probe decides what actually compiles: the modules are included whenever the
+# native headers provide the EX_DLM_*/TMSAGA_* field-table macros (via
+# has_dlm_fields / has_saga_fields) and compiled out otherwise, regardless of
+# these features. Turning a feature on against a native install that lacks
+# the API does not break the build; build.rs emits a cargo:warning so the
+# mismatch stays visible. On installs that ship the APIs the features are
+# redundant (auto-detected) and exist only to document the requirement.
 dlm = []
-# Saga callback APIs (tpsaga*, TMSAGA_* field ids). Same native requirement
-# and auto-detection as the dlm feature.
+# Saga callback APIs (tpsaga*, TMSAGA_* field ids). Same advisory semantics
+# as the dlm feature.
 saga = []
 
 [[test]]

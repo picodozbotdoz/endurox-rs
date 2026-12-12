@@ -5,7 +5,7 @@
 // compiled in (`saga` cargo feature or the `has_saga_fields` build.rs
 // probe). Public runtime packages do not ship the framework, so run the
 // fixture only where the bindings did.
-#![cfg(any(feature = "saga", has_saga_fields))]
+#![cfg(has_saga_fields)]
 #[path = "common/endurox_domain_lock.rs"]
 mod endurox_domain_lock;
 

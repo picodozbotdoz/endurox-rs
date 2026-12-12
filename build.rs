@@ -75,11 +75,30 @@ fn main() {
     // Probe the same header environment wrapper.h sees and let the Rust
     // modules that need those ids be compiled out when absent.
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
-    if macro_visible(&manifest_dir, &include_dirs, &defines, "EX_DLM_CMD") {
+    let has_dlm = macro_visible(&manifest_dir, &include_dirs, &defines, "EX_DLM_CMD");
+    let has_saga = macro_visible(&manifest_dir, &include_dirs, &defines, "TMSAGA_NAME");
+    if has_dlm {
         println!("cargo:rustc-cfg=has_dlm_fields");
     }
-    if macro_visible(&manifest_dir, &include_dirs, &defines, "TMSAGA_NAME") {
+    if has_saga {
         println!("cargo:rustc-cfg=has_saga_fields");
+    }
+    // The dlm/saga cargo features are advisory: the probe above decides what
+    // compiles. Flag a feature that demands an API the native install does
+    // not provide instead of failing the build or staying silent.
+    if env::var_os("CARGO_FEATURE_DLM").is_some() && !has_dlm {
+        println!(
+            "cargo:warning=endurox-rs: cargo feature `dlm` enabled, but the native \
+             Enduro/X headers do not provide the EX_DLM_* field-table macros; \
+             the dlm module is compiled out"
+        );
+    }
+    if env::var_os("CARGO_FEATURE_SAGA").is_some() && !has_saga {
+        println!(
+            "cargo:warning=endurox-rs: cargo feature `saga` enabled, but the native \
+             Enduro/X headers do not provide the TMSAGA_* field-table macros; \
+             the saga module is compiled out"
+        );
     }
     // The bindings target the Enduro/X v9 API surface. Public 8.0.x runtime
     // packages lack the trace, scripting-configuration, named-RM and queue

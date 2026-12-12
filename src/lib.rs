@@ -49,7 +49,10 @@ static LINK_ANCHORS: LinkAnchors = LinkAnchors([
 ]);
 
 /// Validate a native byte-string constant as NUL-terminated UTF-8 at compile
-/// time, for `const` exports that mirror native string macros.
+/// time, for `const` exports that mirror native string macros. Every caller
+/// sits behind a has_* probe gate, so the helper is compiled out on installs
+/// that provide none of the gated APIs.
+#[cfg(any(has_v9_atmi, has_dlm_fields, has_saga_fields))]
 pub(crate) const fn native_text(bytes: &'static [u8]) -> &'static str {
     let text = match std::ffi::CStr::from_bytes_with_nul(bytes) {
         Ok(text) => text,
@@ -68,12 +71,12 @@ mod atmictx_log;
 mod atmictx_srv;
 mod atmictx_ubf;
 mod atmictx_xatmi;
-#[cfg(any(feature = "dlm", has_dlm_fields))]
+#[cfg(has_dlm_fields)]
 pub mod dlm;
 mod errors;
 mod flags;
 mod nstdutil;
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 mod saga;
 #[cfg(has_v9_atmi)]
 mod script_buffers;
@@ -106,7 +109,7 @@ pub use atmictx_srv::{
     RustServiceCallback, ServerHooks, TpReturnStatus,
 };
 pub use atmictx_ubf::{BFldLocInfo, UbfExprCallback, UbfExprCallback2, UbfExprTree, UbfFieldType};
-#[cfg(any(feature = "dlm", has_dlm_fields))]
+#[cfg(has_dlm_fields)]
 pub use dlm::{TpDlmCtl, TpDlmTimeout};
 pub use errors::*;
 pub use flags::*;
@@ -134,7 +137,7 @@ pub const NDRX_SCR_INITSTRING_PYTHON: &str = native_text(raw::NDRX_SCR_INITSTRIN
 /// interprets the configuration's fields.
 #[cfg(has_v9_atmi)]
 pub const NDRX_SCR_CFG_VERSION_1: i32 = raw::NDRX_SCR_CFG_VERSION_1 as i32;
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub use saga::{TpSagaCtl, TpTxStatus, Xid};
 pub use tpsvcinfo::TpSvcInfo;
 #[cfg(has_v9_atmi)]

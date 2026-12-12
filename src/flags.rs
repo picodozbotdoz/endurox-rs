@@ -191,7 +191,7 @@ pub const TPMYIDTYP_CLIENT: i32 = raw::TPMYIDTYP_CLIENT as i32;
 /// Q identifier is server.
 pub const TPMYIDTYP_SERVER: i32 = raw::TPMYIDTYP_SERVER as i32;
 /// Commit decision logged.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPTXCOMMITDLOG: i64 = raw::TPTXCOMMITDLOG as i64;
 /// No known host optimization.
 pub const TPTXNOOPTIM: i64 = raw::TPTXNOOPTIM as i64;
@@ -369,164 +369,164 @@ pub const NDRX_VIEW_COMPFLAGS_LEN: usize = raw::NDRX_VIEW_COMPFLAGS_LEN as usize
 pub const MAX_ERROR_LEN: usize = raw::MAX_ERROR_LEN as usize;
 
 /// Maximum Saga profile name length in `[@saga/<name>]`, excluding NUL.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_NAME_MAX: usize = raw::NDRX_SAGA_NAME_MAX as usize;
 
 /// Maximum raw bytes of the Saga payload
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_PAYLOAD_MAX: usize = raw::NDRX_SAGA_PAYLOAD_MAX as usize;
 
 /// Maximum payload MIME type length, excluding NUL
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_MIME_MAX: usize = raw::NDRX_SAGA_MIME_MAX as usize;
 
 /// Maximum length of a TPSAGACTL branch URL, excluding NUL
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_URL_MAX: usize = raw::NDRX_SAGA_URL_MAX as usize;
 
 /// Maximum Saga idempotency key length (TPSAGACTL.saga_key), excluding NUL; as a URL, so that
 /// a participant URL may be the key
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_KEY_MAX: usize = raw::NDRX_SAGA_KEY_MAX as usize;
 
 /// TMSAGA_ACTION value: the commit action is requested
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_ACTION_COMMIT: u8 = raw::NDRX_SAGA_ACTION_COMMIT;
 
 /// TMSAGA_ACTION value: the rollback action is requested
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_ACTION_ROLLBACK: u8 = raw::NDRX_SAGA_ACTION_ROLLBACK;
 
 /// TMSAGA_ACTION value: the forget action after a heuristic result
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_ACTION_FORGET: u8 = raw::NDRX_SAGA_ACTION_FORGET;
 
 /// TMSAGA_ACTION value: the after action, notifies the final outcome
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_ACTION_AFTER: u8 = raw::NDRX_SAGA_ACTION_AFTER;
 
 /// TMSAGA_ACTION value: status query of the accepted action given in TMSAGA_STS_ACTION,
 /// TMSAGA_URL is the status URL
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_ACTION_STATUS: u8 = raw::NDRX_SAGA_ACTION_STATUS;
 
 /// tpurcode with TPFAIL of a commit or rollback action or status query: the action is
 /// accepted and completes asynchronously; TMSAGA_STS_URL of the reply may give the status URL
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_URC_ACCEPTED: i64 = raw::NDRX_SAGA_URC_ACCEPTED as i64;
 
 /// tpurcode with TPFAIL of a status query: the participant does not know the action, it is
 /// sent again
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_URC_UNKNOWN: i64 = raw::NDRX_SAGA_URC_UNKNOWN as i64;
 
 /// TMSAGA_OUTCOME of the after action: committed
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_OUTCOME_CLOSED: &str = crate::native_text(raw::NDRX_SAGA_OUTCOME_CLOSED);
 
 /// TMSAGA_OUTCOME of the after action: rolled back
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_OUTCOME_CANCELLED: &str =
     crate::native_text(raw::NDRX_SAGA_OUTCOME_CANCELLED);
 
 /// TMSAGA_OUTCOME of the after action: committed with heuristic result
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_OUTCOME_FAILED_TO_CLOSE: &str =
     crate::native_text(raw::NDRX_SAGA_OUTCOME_FAILED_TO_CLOSE);
 
 /// TMSAGA_OUTCOME of the after action: rolled back with heuristic result
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_OUTCOME_FAILED_TO_CANCEL: &str =
     crate::native_text(raw::NDRX_SAGA_OUTCOME_FAILED_TO_CANCEL);
 
 /// Decoded branch XID bytes ahead of the global XID: version, RMID, BTID
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_BRXID_HDR: usize = raw::NDRX_SAGA_BRXID_HDR as usize;
 
 /// Branch XID length, excluding NUL: header and global XID in Base64
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_SAGA_BRXID_MAX: usize = raw::NDRX_SAGA_BRXID_MAX as usize;
 
 /// Registration mode: hold no Saga lock or caller-local Saga state.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPSAGA_NOLOCK: i64 = raw::TPSAGA_NOLOCK as i64;
 
 /// Register using the global XID supplied in the control.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPSAGA_JOINXID: i64 = raw::TPSAGA_JOINXID as i64;
 
 /// Explicitly replace a registration with the same participant key.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPSAGA_UPDATE: i64 = raw::TPSAGA_UPDATE as i64;
 
 /// Replace only participant URLs, including during recovery.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPSAGA_URLSONLY: i64 = raw::TPSAGA_URLSONLY as i64;
 /// `tpsagaenlist` with `TPSAGA_UPDATE`: replace only data; return the old payload.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPSAGA_DATAONLY: i64 = raw::TPSAGA_DATAONLY as i64;
 /// `tpsagaleave`: select by xid, Saga name and key instead of the branch.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPSAGA_BYKEY: i64 = raw::TPSAGA_BYKEY as i64;
 /// Join the xid in LRA mode without local XA association; requires `TPSAGA_NOLOCK`.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPSAGA_LRAJOIN: i64 = raw::TPSAGA_LRAJOIN as i64;
 /// Maximum client identity bytes stored with an LRA, excluding the terminator.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const NDRX_LRA_CLIENT_ID_MAX: usize = raw::NDRX_LRA_CLIENT_ID_MAX as usize;
 /// `tptxcomplete`: cancel instead of close; zero requests close.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPTXC_ABORT: i64 = raw::TPTXC_ABORT as i64;
 /// `tptxrenew`: only extend the deadline, still bounded by participant limits.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPTXR_EXTEND: i64 = raw::TPTXR_EXTEND as i64;
 
 /// TPTXSTATUS.xid identifies the txn.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPTXS_XID: i64 = raw::TPTXS_XID as i64;
 
 /// TPTXSTATUS.branch_xid identifies it.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPTXS_BRXID: i64 = raw::TPTXS_BRXID as i64;
 
 /// TPTXSTATUS.tranid identifies it.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPTXS_TRANID: i64 = raw::TPTXS_TRANID as i64;
 
 /// not known by its TM: completed or never existed
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPTXS_STATUS_NOTFOUND: i64 = raw::TPTXS_STATUS_NOTFOUND as i64;
 
 /// transaction is active.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPTXS_STATUS_ACTIVE: i64 = raw::TPTXS_STATUS_ACTIVE as i64;
 
 /// prepare is in progress.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPTXS_STATUS_PREPARING: i64 = raw::TPTXS_STATUS_PREPARING as i64;
 
 /// commit decided, completion pending.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPTXS_STATUS_COMMITTING: i64 = raw::TPTXS_STATUS_COMMITTING as i64;
 
 /// rollback decided, completion pending.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPTXS_STATUS_ABORTING: i64 = raw::TPTXS_STATUS_ABORTING as i64;
 
 /// committed with heuristic or hazard result, being forgotten
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPTXS_STATUS_COMMIT_HEURISTIC: i64 = raw::TPTXS_STATUS_COMMIT_HEURISTIC as i64;
 
 /// rolled back with heuristic or hazard result, being forgotten
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPTXS_STATUS_ABORT_HEURISTIC: i64 = raw::TPTXS_STATUS_ABORT_HEURISTIC as i64;
 
 /// committed, kept for the Saga after actions
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPTXS_STATUS_COMMITTED: i64 = raw::TPTXS_STATUS_COMMITTED as i64;
 
 /// rolled back, kept for the Saga after actions
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPTXS_STATUS_ABORTED: i64 = raw::TPTXS_STATUS_ABORTED as i64;
 
 /// W3C version-00 traceparent length, excluding its NUL terminator.
@@ -534,7 +534,7 @@ pub const TPTXS_STATUS_ABORTED: i64 = raw::TPTXS_STATUS_ABORTED as i64;
 pub const NDRX_TRACEPARENT_LEN: usize = raw::NDRX_TRACEPARENT_LEN as usize;
 
 /// Begin a durable LRA transaction; recovery preserves active work until its deadline.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TPSAGALRA: i64 = raw::TPSAGALRA as i64;
 
 /// Process-wide tags with the lowest precedence across all contexts.
@@ -594,68 +594,68 @@ pub const NDRX_TRACE_STATE_MAX: usize = raw::NDRX_TRACE_STATE_MAX as usize;
 pub const NDRX_SCR_INITSTRING_BUFSZ: usize = raw::NDRX_SCR_INITSTRING_BUFSZ as usize;
 
 /// Saga profile name in callback requests (STRING).
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TMSAGA_NAME: i32 = raw::NDRX_RS_TMSAGA_NAME as i32;
 
 /// Configured Saga DLM space (STRING).
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TMSAGA_DLMSPACE: i32 = raw::NDRX_RS_TMSAGA_DLMSPACE as i32;
 
 /// Modified Base64 participant branch identifier (STRING).
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TMSAGA_BRXID: i32 = raw::NDRX_RS_TMSAGA_BRXID as i32;
 
 /// Registered callback payload bytes (CARRAY).
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TMSAGA_DATA: i32 = raw::NDRX_RS_TMSAGA_DATA as i32;
 
 /// Registered payload content type (STRING).
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TMSAGA_MIME: i32 = raw::NDRX_RS_TMSAGA_MIME as i32;
 
 /// Requested action, one of NDRX_SAGA_ACTION_* (CHAR).
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TMSAGA_ACTION: i32 = raw::NDRX_RS_TMSAGA_ACTION as i32;
 
 /// Current callback endpoint (STRING).
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TMSAGA_URL: i32 = raw::NDRX_RS_TMSAGA_URL as i32;
 
 /// Participant idempotency key (STRING).
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TMSAGA_KEY: i32 = raw::NDRX_RS_TMSAGA_KEY as i32;
 
 /// Commit callback endpoint (STRING).
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TMSAGA_CMT_URL: i32 = raw::NDRX_RS_TMSAGA_CMT_URL as i32;
 
 /// Compensation callback endpoint (STRING).
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TMSAGA_RBK_URL: i32 = raw::NDRX_RS_TMSAGA_RBK_URL as i32;
 
 /// Status query endpoint; an accepted action may return a new URL (STRING).
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TMSAGA_STS_URL: i32 = raw::NDRX_RS_TMSAGA_STS_URL as i32;
 
 /// Forget callback endpoint (STRING).
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TMSAGA_FGT_URL: i32 = raw::NDRX_RS_TMSAGA_FGT_URL as i32;
 
 /// Final outcome notification endpoint (STRING).
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TMSAGA_AFT_URL: i32 = raw::NDRX_RS_TMSAGA_AFT_URL as i32;
 
 /// Final outcome, one of NDRX_SAGA_OUTCOME_* (STRING).
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TMSAGA_OUTCOME: i32 = raw::NDRX_RS_TMSAGA_OUTCOME as i32;
 
 /// Action whose asynchronous result is queried (CHAR).
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TMSAGA_STS_ACTION: i32 = raw::NDRX_RS_TMSAGA_STS_ACTION as i32;
 /// Optional Saga registration lifetime in seconds; zero adds no limit.
-#[cfg(any(feature = "saga", has_saga_fields))]
+#[cfg(has_saga_fields)]
 pub const TMSAGA_TIMEOUT: i32 = raw::NDRX_RS_TMSAGA_TIMEOUT as i32;
 
 /// Maximum base58-encoded DLM client identifier length, excluding NUL.
-#[cfg(any(feature = "dlm", has_dlm_fields))]
+#[cfg(has_dlm_fields)]
 pub const NDRX_B58_CIDMAX: usize = raw::NDRX_B58_CIDMAX as usize;

@@ -880,6 +880,7 @@ impl<'ctx> TypedUbf<'ctx> {
     ///   successful native write.
     /// - `loc`: Fast-append cursor belonging to this buffer; updated or reset as needed.
     /// - `realloc`: Whether to grow the destination and retry when Enduro/X reports `BNOSPACE`.
+    #[cfg(has_v9_atmi)]
     fn write_value_fast(
         &mut self,
         bfldid: i32,
