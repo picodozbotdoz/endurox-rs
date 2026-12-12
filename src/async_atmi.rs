@@ -2422,7 +2422,11 @@ mod tests {
         );
         assert!(counter.0.load(Ordering::SeqCst) >= 1);
         assert!(ctx.demux.resync.get());
+        // `ubf` exists only where the native install provides the DLM calls.
+        #[cfg(has_dlm_fields)]
         drop((one, request, ubf, reply));
+        #[cfg(not(has_dlm_fields))]
+        drop((one, request, reply));
     }
 
     #[test]
