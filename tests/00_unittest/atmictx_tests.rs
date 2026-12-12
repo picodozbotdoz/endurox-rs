@@ -404,6 +404,7 @@ fn carray_aliases_and_the_allocator_minimum_are_initialised() {
     ctx.tpterm().expect("tpterm failed");
 }
 
+#[cfg(has_v9_atmi)]
 /// A round trip through tpexport/tpimport must keep the payload readable.
 ///
 /// tpimport discarded the length Enduro/X reported, so the imported buffer came

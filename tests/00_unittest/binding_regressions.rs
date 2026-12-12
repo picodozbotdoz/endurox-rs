@@ -68,6 +68,7 @@ fn text_comments_commands_and_errors_never_replay_fields() {
     assert_eq!(ctx.boccur(&buffer, f::T_STRING_FLD).unwrap(), 1);
 }
 
+#[cfg(has_v9_atmi)]
 #[test]
 fn unsigned_values_are_preserved_or_rejected_before_writing() {
     let _guard = endurox_test_env();

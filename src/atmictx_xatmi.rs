@@ -471,7 +471,7 @@ impl AtmiCtx {
 
     /// Borrow the native reply queue descriptor, or return `TPEINVAL` on an unsupported backend.
     pub(crate) fn reply_queue_fd(&self) -> AtmiResult<c_int> {
-        #[cfg(not(endurox_pollable))]
+        #[cfg(not(all(endurox_pollable, has_v9_atmi)))]
         {
             Err(AtmiError::new(
                 raw::TPEINVAL,
@@ -479,7 +479,7 @@ impl AtmiCtx {
             ))
         }
 
-        #[cfg(endurox_pollable)]
+        #[cfg(all(endurox_pollable, has_v9_atmi))]
         {
             self.tpext_getreplyqfd()
         }
@@ -1352,6 +1352,7 @@ impl AtmiCtx {
     ///   length. Only CARRAY requires it; the self-describing UBF/VIEW/STRING keep `len()`
     ///   at 0, so they derive (STRING) or ignore the length.
     /// - `flags`: `0` for JSON export data, or `TPEX_STRING` for its base64 encoding.
+    #[cfg(has_v9_atmi)]
     pub fn tpexport(&self, ibuf: &TypedBuffer<'_>, flags: i64) -> AtmiResult<Vec<u8>> {
         let flags = c_long::try_from(flags)
             .map_err(|_| AtmiError::new(raw::TPEINVAL, "flags exceed native long"))?;
@@ -1388,6 +1389,7 @@ impl AtmiCtx {
     /// Compare typed values, returning -1, 0 or 1 for ordering. Native -2 is an error.
     /// `None` represents a NULL typed buffer; lengths come from each buffer.
     /// `flags` is reserved and must be zero.
+    #[cfg(has_v9_atmi)]
     pub fn tpbufcmp(
         &self,
         left: Option<&TypedBuffer<'_>>,
@@ -1416,6 +1418,7 @@ impl AtmiCtx {
     /// Borrow the native reply queue descriptor. Never close it or change its flags.
     /// Unsupported backends return the native error; use only pollable backends
     /// for event-loop integration.
+    #[cfg(has_v9_atmi)]
     pub fn tpext_getreplyqfd(&self) -> AtmiResult<i32> {
         #[cfg(not(feature = "ctx-send"))]
         let fd = unsafe { raw::tpext_getreplyqfd() };

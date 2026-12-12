@@ -1,3 +1,4 @@
+#![cfg(has_v9_atmi)]
 //! Tokio scripting with native resources confined to a blocking worker.
 //! Configure Enduro/X and the Python provider in NDRX_PLUGINS before running:
 //! cargo run --features tokio --example scripting_tokio

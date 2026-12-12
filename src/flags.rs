@@ -86,6 +86,7 @@ pub const TPQGETBYCORRID: i64 = raw::TPQGETBYCORRID as i64;
 /// Async complete.
 pub const TPQASYNC: i64 = raw::TPQASYNC as i64;
 /// Keep originator data.
+#[cfg(has_v9_atmi)]
 pub const TPQKEEPORIG: i64 = raw::TPQKEEPORIG as i64;
 /// Queue's default persistence policy.
 pub const TPQQOSDEFAULTPERSIST: i64 = raw::TPQQOSDEFAULTPERSIST as i64;
@@ -197,16 +198,20 @@ pub const TPTXNOOPTIM: i64 = raw::TPTXNOOPTIM as i64;
 /// Use TMSUSPEND (keep assoc).
 pub const TPTXTMSUSPEND: i64 = raw::TPTXTMSUSPEND as i64;
 /// Participant `tpsuspend`: mark the transaction rollback-only and detach.
+#[cfg(has_v9_atmi)]
 pub const TPTXABORTONLY: i64 = raw::TPTXABORTONLY as i64;
 /// Open all RMs.
+#[cfg(has_v9_atmi)]
 pub const TPTXOPENALL: i64 = raw::TPTXOPENALL as i64;
 /// Return after commit has logged.
 pub const TP_CMT_LOGGED: i64 = raw::TP_CMT_LOGGED as i64;
 /// Return after commit has completed.
 pub const TP_CMT_COMPLETE: i64 = raw::TP_CMT_COMPLETE as i64;
 /// Report previous nonping reconnect.
+#[cfg(has_v9_atmi)]
 pub const TPEXT_RMPING_PREVRECON: i64 = raw::TPEXT_RMPING_PREVRECON as i64;
 /// Xa_recover() based ping.
+#[cfg(has_v9_atmi)]
 pub const TPEXT_RMPING_MODE2: i64 = raw::TPEXT_RMPING_MODE2 as i64;
 /// Valid flags.
 pub const TPBLK__MASK: i64 = raw::TPBLK__MASK as i64;
@@ -525,6 +530,7 @@ pub const TPTXS_STATUS_COMMITTED: i64 = raw::TPTXS_STATUS_COMMITTED as i64;
 pub const TPTXS_STATUS_ABORTED: i64 = raw::TPTXS_STATUS_ABORTED as i64;
 
 /// W3C version-00 traceparent length, excluding its NUL terminator.
+#[cfg(has_v9_atmi)]
 pub const NDRX_TRACEPARENT_LEN: usize = raw::NDRX_TRACEPARENT_LEN as usize;
 
 /// Begin a durable LRA transaction; recovery preserves active work until its deadline.
@@ -532,46 +538,59 @@ pub const NDRX_TRACEPARENT_LEN: usize = raw::NDRX_TRACEPARENT_LEN as usize;
 pub const TPSAGALRA: i64 = raw::TPSAGALRA as i64;
 
 /// Process-wide tags with the lowest precedence across all contexts.
+#[cfg(has_v9_atmi)]
 pub const TPCTXTAG_PROCESS: i64 = raw::TPCTXTAG_PROCESS as i64;
 
 /// Context-local tags; trace changes update active spans.
+#[cfg(has_v9_atmi)]
 pub const TPCTXTAG_THREAD: i64 = raw::TPCTXTAG_THREAD as i64;
 
 /// Context-local tags with highest precedence, retained until explicitly cleared.
+#[cfg(has_v9_atmi)]
 pub const TPCTXTAG_NEXT: i64 = raw::TPCTXTAG_NEXT as i64;
 
 /// Destination: log records.
+#[cfg(has_v9_atmi)]
 pub const TPCTXTAG_LOG: i64 = raw::TPCTXTAG_LOG as i64;
 
 /// Destination: spans.
+#[cfg(has_v9_atmi)]
 pub const TPCTXTAG_TRACE: i64 = raw::TPCTXTAG_TRACE as i64;
 
 /// Apply tags to both logs and traces; the default when no destination is selected.
+#[cfg(has_v9_atmi)]
 pub const TPCTXTAG_BOTH: i64 = raw::TPCTXTAG_BOTH as i64;
 
 /// Make the span current in its Enduro/X context: later ATMI calls, log records and child
 /// spans use its IDs and tracestate until it ends. Active spans must be ended in LIFO order.
 /// Without the flag the span is created as a child of the current context but does not become
 /// current.
+#[cfg(has_v9_atmi)]
 pub const TPTRACE_F_ACTIVE: i64 = raw::TPTRACE_F_ACTIVE as i64;
 
 /// Ignore the current context and start a new trace: new trace ID, root sampling decision by
 /// the provider, no inherited tracestate.
+#[cfg(has_v9_atmi)]
 pub const TPTRACE_F_NEW_ROOT: i64 = raw::TPTRACE_F_NEW_ROOT as i64;
 
 /// Span status not set.
+#[cfg(has_v9_atmi)]
 pub const TPTRACE_STATUS_UNSET: i32 = raw::TPTRACE_STATUS_UNSET as i32;
 
 /// Span completed successfully.
+#[cfg(has_v9_atmi)]
 pub const TPTRACE_STATUS_OK: i32 = raw::TPTRACE_STATUS_OK as i32;
 
 /// Span failed.
+#[cfg(has_v9_atmi)]
 pub const TPTRACE_STATUS_ERROR: i32 = raw::TPTRACE_STATUS_ERROR as i32;
 
 /// Propagated tracestate bytes.
+#[cfg(has_v9_atmi)]
 pub const NDRX_TRACE_STATE_MAX: usize = raw::NDRX_TRACE_STATE_MAX as usize;
 
 /// Native scripting engine initialization string capacity, including NUL.
+#[cfg(has_v9_atmi)]
 pub const NDRX_SCR_INITSTRING_BUFSZ: usize = raw::NDRX_SCR_INITSTRING_BUFSZ as usize;
 
 /// Saga profile name in callback requests (STRING).

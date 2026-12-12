@@ -1,3 +1,9 @@
+// Script buffers are the v9 scripting VM slot API: the `script_buffers`
+// module is compiled in only when build.rs detects the native scripting
+// types (`has_v9_atmi` probe). Public installs provide neither
+// `tpscr_vm_t` nor its accessors, so compile this suite out with the same
+// probe instead of resolving `TpScrBuffers` to nothing there.
+#![cfg(has_v9_atmi)]
 use endurox_rs::{AtmiCtx, TpScrBuffers, TpScrResult, TpScrSlot as S};
 
 #[test]
