@@ -19,6 +19,41 @@ fn c_text_lossy(buf: &[u8]) -> String {
     String::from_utf8_lossy(&buf[..end]).into_owned()
 }
 
+/// Encode a UBF field number together with its field type into a runtime
+/// field id.
+///
+/// A UBF field id carries the field type in its high bits, in the native
+/// effective-bits layout `(type << 25) | number`, which `mkfldhdr` bakes into
+/// generated constants. Hand-written constants in Rust need this macro; a
+/// plain field number fails at runtime with `BBADFLD`.
+///
+/// The type name matches the native `BFLD_*` constants: `SHORT`, `LONG`,
+/// `CHAR`, `FLOAT`, `DOUBLE`, `STRING`, `CARRAY`, `INT`, `PTR`, `UBF` or
+/// `VIEW`. The number is any constant expression and must fit the 25-bit
+/// native field-number range.
+///
+/// ```rust
+/// # use endurox_rs::ubf_fid;
+/// const ACCT_ID: i32 = ubf_fid!(STRING, 1100);
+/// const PAGE_SIZE: i32 = ubf_fid!(LONG, 1000 + 10);
+/// # assert_eq!(ACCT_ID, 5 << 25 | 1100);
+/// # assert_eq!(PAGE_SIZE, 1 << 25 | 1010);
+/// ```
+#[macro_export]
+macro_rules! ubf_fid {
+    (SHORT, $no:expr) => { $no };
+    (LONG, $no:expr) => { (1_i32 << 25) | ($no) };
+    (CHAR, $no:expr) => { (2_i32 << 25) | ($no) };
+    (FLOAT, $no:expr) => { (3_i32 << 25) | ($no) };
+    (DOUBLE, $no:expr) => { (4_i32 << 25) | ($no) };
+    (STRING, $no:expr) => { (5_i32 << 25) | ($no) };
+    (CARRAY, $no:expr) => { (6_i32 << 25) | ($no) };
+    (INT, $no:expr) => { (7_i32 << 25) | ($no) };
+    (PTR, $no:expr) => { (9_i32 << 25) | ($no) };
+    (UBF, $no:expr) => { (10_i32 << 25) | ($no) };
+    (VIEW, $no:expr) => { (11_i32 << 25) | ($no) };
+}
+
 /// Value that can be written into a UBF field.
 ///
 /// The variant should match the destination field type. When possible, `bchg`
@@ -420,20 +455,38 @@ impl<'ctx> TypedUbf<'ctx> {
     /// Validates the native allocation type and returns `BTYPERR` for non-UBF
     /// buffers.
     pub fn from_typed(buf: TypedBuffer<'ctx>) -> UbfResult<Self> {
+        match Self::from_typed_restore(buf) {
+            Ok(ubf) => Ok(ubf),
+            Err(buf) => {
+                let err = match buf.tptypes() {
+                    Ok(info) => UbfError::new(
+                        UbfError::BTYPERR,
+                        format!(
+                            "cannot view a {} buffer as UBF; every UBF operation \
+                             would address it through a header it does not have",
+                            info.type_name
+                        ),
+                    ),
+                    Err(source) => UbfError::new(
+                        UbfError::BTYPERR,
+                        format!("buffer is not a live ATMI allocation: {source}"),
+                    ),
+                };
+                drop(buf);
+                Err(err)
+            }
+        }
+    }
+
+    /// Validate a buffer as UBF, handing it back unchanged when it is not one.
+    ///
+    /// Same type validation as [`Self::from_typed`], but the rejected buffer is
+    /// returned instead of dropped, so ownership paths that must keep the
+    /// allocation (a service request echoed in a failure reply) can restore it.
+    pub(crate) fn from_typed_restore(buf: TypedBuffer<'ctx>) -> Result<Self, TypedBuffer<'ctx>> {
         match buf.tptypes() {
             Ok(info) if info.type_name == "UBF" => Ok(TypedUbf { inner: buf }),
-            Ok(info) => Err(UbfError::new(
-                UbfError::BTYPERR,
-                format!(
-                    "cannot view a {} buffer as UBF; every UBF operation would \
-                     address it through a header it does not have",
-                    info.type_name
-                ),
-            )),
-            Err(err) => Err(UbfError::new(
-                UbfError::BTYPERR,
-                format!("buffer is not a live ATMI allocation: {err}"),
-            )),
+            _ => Err(buf),
         }
     }
 

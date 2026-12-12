@@ -33,6 +33,7 @@ fn run() -> Result<(), String> {
         "reply-new" => return run_reply_new(&ctx),
         "reply-types" => return run_reply_types(&ctx),
         "inplace" => return run_inplace(&ctx),
+        "no-reply" => return run_no_reply(&ctx),
         other => return Err(format!("unknown integration scenario `{other}`")),
     };
 
@@ -347,6 +348,49 @@ fn run_reply_new(ctx: &AtmiCtx) -> Result<(), String> {
     Ok(())
 }
 
+/// A handler that returns without replying must still fail the call: the
+/// dispatch fallback replies `TPFAIL` with the request it still owns (echoed
+/// to the caller), or with a fresh buffer when the handler consumed the
+/// request. `TPNOREPLY` requests must not produce any reply.
+fn run_no_reply(ctx: &AtmiCtx) -> Result<(), String> {
+    let req_fld = ubf_fields::T_STRING_FLD;
+
+    let req = build_echo_request(ctx, "HELLO")?;
+    let mut rsp = ctx
+        .tpalloc_ubf(1024)
+        .map_err(|e| format!("reply tpalloc_ubf failed: {e}"))?;
+
+    // The handler never touched the request: the TPFAIL reply carries the
+    // request buffer, so the caller can still inspect the original fields.
+    let err = ctx
+        .tpcall("RS_IT_NO_REPLY_KEPT", &req, &mut rsp, 0)
+        .expect_err("kept no-reply handler unexpectedly succeeded");
+    assert_eq!(err.code, AtmiError::TPESVCFAIL);
+    assert_response(&rsp, req_fld, "HELLO")?;
+
+    // The handler consumed the request: the fallback replies with a fresh
+    // empty buffer, which has none of the request fields.
+    let err = ctx
+        .tpcall("RS_IT_NO_REPLY_TAKEN", &req, &mut rsp, 0)
+        .expect_err("taken no-reply handler unexpectedly succeeded");
+    assert_eq!(err.code, AtmiError::TPESVCFAIL);
+    assert!(rsp.bget_string(req_fld, 0).is_err());
+
+    // A TPNOREPLY request has no reply slot; the fallback must stay silent.
+    ctx.tpacall("RS_IT_NO_REPLY_KEPT", &req, endurox_rs::TPNOREPLY)
+        .map_err(|e| format!("tpacall TPNOREPLY failed: {e}"))?;
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let mut cd = 0;
+    match ctx.tpgetrply(&mut cd, &mut rsp, TPGETANY | endurox_rs::TPNOBLOCK) {
+        Ok(()) => Err("unexpected reply after a TPNOREPLY request".to_string()),
+        Err(e) if e.code == AtmiError::TPEBLOCK || e.code == AtmiError::TPETIME => {
+            ctx.tpterm().map_err(|e| format!("tpterm failed: {e}"))?;
+            Ok(())
+        }
+        Err(e) => Err(format!("expected an empty reply queue, got {e}")),
+    }
+}
+
 fn build_echo_request<'a>(ctx: &'a AtmiCtx, value: &str) -> Result<TypedUbf<'a>, String> {
     let mut buf = ctx
         .tpalloc_ubf(1024)
@@ -557,6 +601,9 @@ fn run_inplace(ctx: &AtmiCtx) -> Result<(), String> {
         } else {
             result.map_err(|e| e.to_string())?;
         }
+        // The service's tpreturn rcode (37 in both modes) must reach the
+        // client through tpurcode(), whatever the call status was.
+        assert_eq!(ctx.tpurcode().map_err(|e| e.to_string())?, 37);
         assert_response(
             &data,
             ubf_fields::T_STRING_2_FLD,

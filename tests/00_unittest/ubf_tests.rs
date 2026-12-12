@@ -48,6 +48,35 @@ fn ubf_change_and_get_scalar_fields() {
     );
 }
 
+/// Hand-written field constants must carry the native type bits. The
+/// `ubf_fid!` macro encodes them exactly like `mkfldhdr` does for the test
+/// table (`*base 1000` shifts every field number).
+#[test]
+fn ubf_fid_macro_matches_mkfldhdr_encoding() {
+    let _guard = endurox_test_env();
+    assert_eq!(
+        endurox_rs::ubf_fid!(STRING, 1000 + 61),
+        ubf_fields::T_STRING_FLD
+    );
+    assert_eq!(
+        endurox_rs::ubf_fid!(LONG, 1000 + 31),
+        ubf_fields::T_LONG_FLD
+    );
+    assert_eq!(
+        endurox_rs::ubf_fid!(CARRAY, 1000 + 81),
+        ubf_fields::T_CARRAY_FLD
+    );
+    assert_eq!(endurox_rs::ubf_fid!(SHORT, 21), 21_i32);
+
+    // The native library accepts a hand-encoded id like any generated one.
+    let ctx = AtmiCtx::new().expect("failed to create AtmiCtx");
+    let mut ubf = ctx.tpalloc_ubf(1024).expect("tpalloc_ubf failed");
+    let fld = endurox_rs::ubf_fid!(STRING, 9900 + 99);
+    ubf.bchg(fld, 0, UbfValue::String("encoded".to_string()), false)
+        .expect("bchg with ubf_fid! failed");
+    assert_eq!(ubf.bget_string(fld, 0).unwrap(), "encoded");
+}
+
 #[test]
 fn ubf_change_and_get_carray_field() {
     let _guard = endurox_test_env();
