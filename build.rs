@@ -216,6 +216,18 @@ fn main() {
             // functions and libc's internal aliases; keep improper_ctypes enabled.
             .blocklist_function("(v|__.*v).*printf.*")
             .blocklist_function("(v|__.*v).*scanf.*")
+            // glibc's <stdlib.h> arrives transitively (ndebug.h -> exhash.h),
+            // so bindgen redeclares its malloc/realloc. rustc warns about
+            // these runtime symbols ("suspicious definition of the runtime
+            // malloc/realloc symbol used by the standard library") because a
+            // redeclaration could interpose on the allocator in linked
+            // servers and corrupt allocations. Rust allocates through std
+            // and never calls these, and no Enduro/X API exposes them under
+            // those exact names (ndebug's NDRX_MALLOC/NDRX_REALLOC are
+            // macros; the ndrx_fp* and exjson allocator hooks carry their
+            // own names). Anchored so real APIs the bindings do use
+            // (tprealloc, Brealloc, reallocarray) survive.
+            .blocklist_function("^(malloc|realloc)$")
             .formatter(bindgen::Formatter::Rustfmt);
 
         // Forward include dirs and defines to clang so <angled> includes resolve.
