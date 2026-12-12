@@ -80,6 +80,10 @@ impl From<LogLevel> for c_int {
 
 /// Send a log message through a native logger, removing NUL bytes from the message.
 ///
+/// Both strings are handed to `f` as `*const c_char`. The context-aware
+/// `O*logex` natives (feature `ctx-send`) declare `file` and `message` as
+/// `char *` although they do not mutate them, so those call sites cast.
+///
 /// # Arguments
 ///
 /// - `f`: Native logging function to invoke synchronously.
@@ -155,7 +159,13 @@ impl AtmiCtx {
                 #[cfg(not(feature = "ctx-send"))]
                 raw::tplogex(lev, file, line, msg);
                 #[cfg(feature = "ctx-send")]
-                raw::Otplogex(self.c_ctx_ptr(), lev, file, line, msg);
+                raw::Otplogex(
+                    self.c_ctx_ptr(),
+                    lev,
+                    file as *mut c_char,
+                    line,
+                    msg as *mut c_char,
+                );
             },
             level,
             file,
@@ -181,7 +191,13 @@ impl AtmiCtx {
                 #[cfg(not(feature = "ctx-send"))]
                 raw::ndrxlogex(lev, file, line, msg);
                 #[cfg(feature = "ctx-send")]
-                raw::Ondrxlogex(self.c_ctx_ptr(), lev, file, line, msg);
+                raw::Ondrxlogex(
+                    self.c_ctx_ptr(),
+                    lev,
+                    file as *mut c_char,
+                    line,
+                    msg as *mut c_char,
+                );
             },
             level,
             file,
@@ -207,7 +223,13 @@ impl AtmiCtx {
                 #[cfg(not(feature = "ctx-send"))]
                 raw::ubflogex(lev, file, line, msg);
                 #[cfg(feature = "ctx-send")]
-                raw::Oubflogex(self.c_ctx_ptr(), lev, file, line, msg);
+                raw::Oubflogex(
+                    self.c_ctx_ptr(),
+                    lev,
+                    file as *mut c_char,
+                    line,
+                    msg as *mut c_char,
+                );
             },
             level,
             file,
@@ -345,7 +367,9 @@ impl AtmiCtx {
         }
         #[cfg(feature = "ctx-send")]
         unsafe {
-            raw::Otplogsetreqfile_direct(self.c_ctx_ptr(), filename.as_ptr());
+            // The native declaration spells the name `char *` although the
+            // function does not mutate it, exactly as for `tplogsetreqfile_direct`.
+            raw::Otplogsetreqfile_direct(self.c_ctx_ptr(), filename.as_ptr() as *mut c_char);
         }
         Ok(())
     }

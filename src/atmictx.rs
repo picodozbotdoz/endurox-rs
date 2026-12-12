@@ -1,8 +1,6 @@
 //! ATMI context initialization, native error access, and context-bound buffer allocation.
 use crate::{raw, AtmiError, AtmiResult, NstdError, TypedBuffer, TypedUbf, UbfError};
-#[cfg(not(feature = "ctx-send"))]
-use core::ffi::c_char;
-use core::ffi::{c_int, c_long};
+use core::ffi::{c_char, c_int, c_long};
 
 #[cfg(feature = "ctx-send")]
 use std::cell::Cell;
@@ -248,10 +246,12 @@ impl AtmiCtx {
 
         #[cfg(feature = "ctx-send")]
         let ptr = unsafe {
+            // The native declaration spells both names `char *` although the
+            // function does not mutate them, exactly as for `tpalloc` above.
             raw::Otpalloc(
                 self.c_ctx_ptr(),
-                type_c.as_ptr(),
-                subtype_c.as_ptr(),
+                type_c.as_ptr() as *mut c_char,
+                subtype_c.as_ptr() as *mut c_char,
                 c_size,
             )
         };
@@ -329,10 +329,12 @@ impl AtmiCtx {
 
         #[cfg(feature = "ctx-send")]
         let raw_ptr = unsafe {
+            // The native declaration spells both names `char *` although the
+            // function does not mutate them, exactly as for `tpalloc` above.
             raw::Otpalloc(
                 self.c_ctx_ptr(),
-                type_c.as_ptr(),
-                subtype_c.as_ptr(),
+                type_c.as_ptr() as *mut c_char,
+                subtype_c.as_ptr() as *mut c_char,
                 c_size,
             )
         };
