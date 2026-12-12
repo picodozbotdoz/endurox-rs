@@ -3,9 +3,18 @@
 //! Prepare a UBF with [`AtmiCtx::tpdlmmkcall`], then use the generated service
 //! name with a DLM call. Native retry and timeout policy belongs to Enduro/X.
 //! The DLM service requires an Enduro/X installation providing `tpdlmsv`.
+//!
+//! # Native support
+//!
+//! This module needs a native Enduro/X built with the DLM API: `xatmi.h` must
+//! declare `tpdlmmkcall` and friends, and the DLM field table must provide the
+//! `EX_DLM_*` field ids. Public runtime packages do not ship it; `build.rs`
+//! probes for the macros and compiles this module only when they are present
+//! (or the `dlm` cargo feature forces it, which fails loudly on installs
+//! without native support).
 // Native long widths vary by target.
 #![allow(clippy::unnecessary_cast)]
-use crate::{raw, AtmiCtx, AtmiError, AtmiResult, ReplyBuffer, TypedBuffer, TypedUbf};
+use crate::{native_text, raw, AtmiCtx, AtmiError, AtmiResult, ReplyBuffer, TypedBuffer, TypedUbf};
 use std::ffi::CString;
 use std::os::raw::{c_char, c_long};
 
@@ -452,17 +461,6 @@ pub const EX_DLM_INCONCLUSIVE: i32 = raw::NDRX_RS_EX_DLM_INCONCLUSIVE as i32;
 /// Native `EX_DLM_OPFLAGS` constant.
 pub const EX_DLM_OPFLAGS: i32 = raw::NDRX_RS_EX_DLM_OPFLAGS as i32;
 
-// Validate the native C string and UTF-8 at compile time.
-pub(crate) const fn native_text(bytes: &'static [u8]) -> &'static str {
-    let text = match std::ffi::CStr::from_bytes_with_nul(bytes) {
-        Ok(text) => text,
-        Err(_) => panic!("DLM constant must be a NUL-terminated C string"),
-    };
-    match std::str::from_utf8(text.to_bytes()) {
-        Ok(text) => text,
-        Err(_) => panic!("DLM constant must contain valid UTF-8"),
-    }
-}
 /// Native `NDRX_DLM_LM_NULL` text.
 pub const NDRX_DLM_LM_NULL: &str = native_text(raw::NDRX_DLM_LM_NULL);
 /// Native `NDRX_DLM_LM_CONCURRENT_READ` text.

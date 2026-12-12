@@ -3,6 +3,15 @@
 //! [`TpSagaCtl`] owns one native control record and its payload allocation.
 //! Callbacks must tolerate redelivery. Global [`Xid`] strings, branch identifiers
 //! and suspended [`TpTranId`] tokens are different identifiers.
+//!
+//! # Native support
+//!
+//! This module needs a native Enduro/X built with the Saga framework
+//! (`tpsaga*` entry points, the `TMSAGA_*` field table macros and the
+//! `NDRX_SAGA_*` constants). Public runtime packages do not ship it;
+//! `build.rs` probes for the macros and compiles this module only when they
+//! are present (or the `saga` cargo feature forces it, which fails loudly on
+//! installs without native support).
 #![allow(clippy::unnecessary_cast)]
 use crate::{raw, AtmiCtx, AtmiError, AtmiResult, TpTranId};
 use std::ffi::CString;
