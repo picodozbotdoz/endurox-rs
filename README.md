@@ -9,9 +9,10 @@ The Saga and DLM modules need a native Enduro/X that ships their APIs and
 field tables (`tpsaga*`, `tpdlm*`, the `TMSAGA_*`/`EX_DLM_*` field ids).
 Public runtime packages do not include them: `build.rs` probes the native
 headers and compiles `endurox_rs::saga` / `endurox_rs::dlm` only when the
-macros are present. The `saga` and `dlm` cargo features force them in (the
-build then fails loudly on installs without native support), so a crate that
-requires these APIs should opt in instead of failing later at runtime.
+macros are present. The probe decides in every build — enabling the `saga`
+or `dlm` cargo features on an install without native support does not force
+the modules in; `build.rs` emits a `cargo:warning` reporting the compiled-out
+module instead, so a misconfigured build stays visible without breaking.
 
 | Area | Rust API |
 | --- | --- |

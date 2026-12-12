@@ -2379,7 +2379,7 @@ mod tests {
         assert!(one.as_mut().poll(&mut task).is_pending());
 
         let request = ctx.tpalloc_carray(b"x").unwrap();
-        #[cfg(any(feature = "dlm", has_dlm_fields))]
+        #[cfg(has_dlm_fields)]
         let ubf = ctx.tpalloc_ubf(1024).unwrap();
         // The NUL is rejected before any native call, so no domain is needed.
         let native = ctx.context();
@@ -2397,7 +2397,7 @@ mod tests {
         }
 
         // Same for the DLM submissions, where the native install provides them.
-        #[cfg(any(feature = "dlm", has_dlm_fields))]
+        #[cfg(has_dlm_fields)]
         for code in [
             native.tpdlmacall("bad\0service", &ubf, 0).unwrap_err().code,
             native

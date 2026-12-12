@@ -1627,7 +1627,7 @@ mod serde_complex;
 #[path = "script_buffer_tests.rs"]
 mod script_buffer_tests;
 
-#[cfg(any(feature = "dlm", has_dlm_fields, feature = "saga", has_saga_fields))]
+#[cfg(any(has_dlm_fields, has_saga_fields))]
 #[path = "api_additions.rs"]
 mod api_additions;
 
