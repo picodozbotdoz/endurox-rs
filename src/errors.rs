@@ -195,6 +195,8 @@ impl NstdError {
     }
 }
 
+// The stock NSTD code table, as shipped in `nerror.h` of every released
+// Enduro/X version (NMINVAL..NEBUSY plus NMAXVAL).
 gen_error_consts! {
     NstdError {
         NMINVAL,
@@ -218,6 +220,20 @@ gen_error_consts! {
         NEEXISTS,
         NEVERSION,
         NEBUSY,
+        NMAXVAL,
+    }
+}
+
+// The extended NSTD code table (NESTALE..NEUNAVAILABLE). These names ship
+// in no Enduro/X release — `nerror.h` in the 8.0.x runtime packages and
+// the public master alike stops at NEBUSY/NMAXVAL — so the upstream
+// bindings listed them aspirationally. They carry no literal fallback
+// (unlike the BBADFLDID sentinels there is no shipped value to copy) and
+// compile in only where the `has_nstd_ext_errors` build probe finds the
+// native headers defining the whole set.
+#[cfg(has_nstd_ext_errors)]
+gen_error_consts! {
+    NstdError {
         NESTALE,
         NEEOF,
         NESYNC,
@@ -237,7 +253,6 @@ gen_error_consts! {
         NEDEADLK,
         NEPRECOND,
         NEUNAVAILABLE,
-        NMAXVAL,
     }
 }
 

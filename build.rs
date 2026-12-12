@@ -11,6 +11,7 @@ fn main() {
     println!("cargo:rustc-check-cfg=cfg(has_saga_fields)");
     println!("cargo:rustc-check-cfg=cfg(has_v9_atmi)");
     println!("cargo:rustc-check-cfg=cfg(has_srv_thread_hooks)");
+    println!("cargo:rustc-check-cfg=cfg(has_nstd_ext_errors)");
     // --- 1) Parse env flags --------------------------------------------------
     // We accept typical envs:
     //   CFLAGS   -> -I / -D (compile-time)
@@ -168,6 +169,30 @@ fn main() {
         "##,
     ) {
         println!("cargo:rustc-cfg=has_srv_thread_hooks");
+    }
+    // The extended NSTD error codes (NESTALE..NEUNAVAILABLE) ship in no
+    // Enduro/X release: nerror.h in the 8.0.x runtime packages and the
+    // public master alike stops at NEBUSY/NMAXVAL. The upstream bindings
+    // listed them aspirationally, so the whole extended error-constant
+    // block is compiled out unless the native headers define every one of
+    // the names — probing a single sentinel would let a partial install
+    // fail name-by-name again. No literal fallback: unlike the BBADFLDID
+    // sentinels these values exist in no shipped header to copy from.
+    if code_compiles(
+        &manifest_dir,
+        &include_dirs,
+        &defines,
+        r##"
+        #include "wrapper.h"
+        int endurox_rs_nstd_ext_errors[] = {
+            NESTALE, NEEOF, NESYNC, NECONSTRAINT, NESTATE, NEUNKNOWN,
+            NESTMT, NEACCESS, NECONTEXT, NEMATCH, NEPROTO, NEUBF, NEATMI,
+            NEMSGSIZE, NECANCELED, NEINPROGRESS, NEDEADLK, NEPRECOND,
+            NEUNAVAILABLE,
+        };
+        "##,
+    ) {
+        println!("cargo:rustc-cfg=has_nstd_ext_errors");
     }
 
     // --- 3) Generate bindings with bindgen -----------------------------------

@@ -93,6 +93,7 @@ mod ubf_complex;
 mod ubf_search;
 mod ubf_serde;
 mod view_serde;
+#[cfg(has_v9_atmi)]
 mod xa;
 
 #[cfg(feature = "async")]
