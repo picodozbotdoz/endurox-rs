@@ -1,9 +1,14 @@
 use endurox_rs::{
     AtmiCtx, AtmiError, NstdError, TpQCtl, UbfError, UbfFieldType, BBADFLDID, BBADFLDOCC,
     BFIRSTFLDID, BFLD_CARRAY, BFLD_CHAR, BFLD_DOUBLE, BFLD_FLOAT, BFLD_LONG, BFLD_PTR, BFLD_SHORT,
-    BFLD_STRING, BFLD_UBF, BFLD_VIEW, BNOTPRES, NEPRECOND, NEUNAVAILABLE, QMEINVAL, QMENOMSG,
-    TPEINVAL, TPNOABORT, TPNOCACHELOOK, TPQCORRID, TPQGETBYCORRID,
+    BFLD_STRING, BFLD_UBF, BFLD_VIEW, BNOTPRES, NEINVAL, QMEINVAL, QMENOMSG, TPEINVAL, TPNOABORT,
+    TPNOCACHELOOK, TPQCORRID, TPQGETBYCORRID,
 };
+// The extended NSTD codes (NESTALE..NEUNAVAILABLE) are exported only where
+// the has_nstd_ext_errors build probe finds them in the native headers;
+// stock Enduro/X installs ship none of them.
+#[cfg(has_nstd_ext_errors)]
+use endurox_rs::{NEPRECOND, NEUNAVAILABLE};
 
 #[test]
 fn native_field_type_constants_work_with_field_id_apis() {
@@ -30,12 +35,19 @@ fn native_field_type_constants_work_with_field_id_apis() {
 fn public_codes_preserve_error_construction_and_negative_sentinels() {
     let atmi = AtmiError::new(AtmiError::TPEINVAL, "invalid argument");
     let ubf = UbfError::new(UbfError::BNOTPRES, "missing field");
-    let nstd = NstdError::new(NstdError::NEPRECOND, "condition changed");
+    let nstd = NstdError::new(NstdError::NEINVAL, "invalid value");
     assert_eq!(atmi.code, TPEINVAL);
     assert_eq!(ubf.code, BNOTPRES);
-    assert_eq!(nstd.code, NEPRECOND);
-    assert_eq!(nstd.message, "condition changed");
-    assert_eq!(NstdError::NEUNAVAILABLE, NEUNAVAILABLE);
+    assert_eq!(nstd.code, NEINVAL);
+    assert_eq!(nstd.message, "invalid value");
+
+    #[cfg(has_nstd_ext_errors)]
+    {
+        let nstd_ext = NstdError::new(NstdError::NEPRECOND, "condition changed");
+        assert_eq!(nstd_ext.code, NEPRECOND);
+        assert_eq!(nstd_ext.message, "condition changed");
+        assert_eq!(NstdError::NEUNAVAILABLE, NEUNAVAILABLE);
+    }
 
     let path_terminator: i32 = BBADFLDOCC;
     let queue_diagnostics: [i64; 2] = [QMEINVAL, QMENOMSG];

@@ -250,6 +250,7 @@ struct ServerThreadModeGuard {
 }
 
 /// Temporary installation of native dispatch-thread settings and Rust worker hooks.
+#[cfg(has_srv_thread_hooks)]
 impl ServerThreadModeGuard {
     /// Install Rust worker hooks and enable native dispatch-thread support until this guard is
     /// dropped.
@@ -257,7 +258,6 @@ impl ServerThreadModeGuard {
     /// # Safety
     ///
     /// No other server runner may mutate native dispatch globals while this guard is alive.
-    #[cfg(has_srv_thread_hooks)]
     unsafe fn enable() -> Self {
         let previous = raw::_tmbuilt_with_thread_option;
         let previous_thread_init = raw::ndrx_G_tpsvrthrinit;
