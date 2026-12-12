@@ -1,8 +1,11 @@
 use super::endurox_test_env;
 use endurox_rs::{
-    dlm::*, AtmiCtx, AtmiError, TpDlmCtl, TpEvCtl, UbfError, UbfFieldRef, UbfValue, TPEVPERSIST,
-    TPEVSERVICE,
+    AtmiCtx, AtmiError, TpEvCtl, UbfError, UbfFieldRef, UbfValue, TPEVPERSIST, TPEVSERVICE,
 };
+// DLM and Saga APIs need the matching native field tables; the build probe
+// keeps these tests compiled wherever the native install provides them.
+#[cfg(any(feature = "dlm", has_dlm_fields))]
+use endurox_rs::{dlm::*, TpDlmCtl};
 use ubf_fields as f;
 
 #[test]
@@ -204,6 +207,7 @@ fn request_logging_routes_all_facilities_and_preserves_contexts() {
     assert!(ctx.tplogsetreqfile_direct(&"a".repeat(32768)).is_err());
 }
 
+#[cfg(any(feature = "dlm", has_dlm_fields))]
 #[test]
 fn dlm_preparation_grows_nested_requests_and_preserves_identity_rules() {
     let _guard = endurox_test_env();
@@ -291,6 +295,7 @@ fn dlm_preparation_grows_nested_requests_and_preserves_identity_rules() {
     );
 }
 
+#[cfg(any(feature = "saga", has_saga_fields))]
 #[test]
 fn saga_controls_preserve_values_after_invalid_setters() {
     use endurox_rs::{

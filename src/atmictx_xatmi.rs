@@ -168,6 +168,32 @@ impl AtmiCtx {
         }
     }
 
+    /// Return the application return code delivered with the most recent
+    /// failed reply.
+    ///
+    /// C clients read this value with `tpurcode()`. Enduro/X stores it in the
+    /// context when a reply carrying `TPFAIL` arrives (native `tperrno`
+    /// `TPESVCFAIL`), straight from the `rcode` argument the server passed to
+    /// `tpreturn`. The value starts at zero and is independent of any reply
+    /// buffer, so it stays readable even when a failed call could not adopt
+    /// one.
+    pub fn tpurcode(&self) -> AtmiResult<i64> {
+        #[cfg(not(feature = "ctx-send"))]
+        let rcode_ptr = unsafe { raw::_exget_tpurcode_addr() };
+
+        #[cfg(feature = "ctx-send")]
+        let rcode_ptr = unsafe { raw::O_exget_tpurcode_addr(self.c_ctx_ptr()) };
+
+        if rcode_ptr.is_null() {
+            Err(AtmiError::new(
+                raw::TPESYSTEM,
+                "no ATMI context is available for tpurcode()",
+            ))
+        } else {
+            Ok(unsafe { *rcode_ptr } as i64)
+        }
+    }
+
     /// Submit a request without waiting for its reply, returning a call descriptor.
     ///
     /// Submission itself is synchronous and may block unless `TPNOBLOCK` is set.

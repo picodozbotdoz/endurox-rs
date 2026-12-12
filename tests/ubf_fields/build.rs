@@ -1,4 +1,6 @@
-// Generates Rust constants for the test field table with `mkfldhdr -m4`.
+// Generates Rust constants for the test field table. Runs a stock `mkfldhdr`
+// (default C mode — `-m4` language modes only cover C/Go/Java/Python) and
+// post-processes the emitted C header into a plain Rust constant file.
 use std::{
     env,
     path::{Path, PathBuf},
@@ -15,7 +17,6 @@ fn main() {
     println!("cargo:rerun-if-env-changed=ENDUROX_MKFLDHDR");
 
     let status = Command::new(&mkfldhdr)
-        .arg("-m4")
         .arg("-d")
         .arg(&out)
         .arg(&fd)
@@ -24,11 +25,46 @@ fn main() {
 
     if !status.success() {
         panic!(
-            "{} failed to generate Rust UBF constants from {}",
+            "{} failed to generate field constants from {}",
             mkfldhdr.display(),
             fd.display()
         );
     }
+
+    // C mode writes `#define NAME ((BFLDID32)VALUE)` next to the table's
+    // basename: test.fd becomes test.fd.h.
+    let header = out.join("test.fd.h");
+    let c_source = std::fs::read_to_string(&header)
+        .unwrap_or_else(|e| panic!("failed to read generated {}: {e}", header.display()));
+
+    let mut rust = String::new();
+    for line in c_source.lines() {
+        let Some(rest) = line.strip_prefix("#define") else {
+            continue;
+        };
+        let mut fields = rest.split_whitespace();
+        let Some(name) = fields.next() else {
+            continue;
+        };
+        let Some(token) = fields.next() else {
+            continue;
+        };
+        // The value token is `(BFLDID32)1667894853` with optional extra
+        // parentheses; keep the decimal digits only.
+        let digits: String = token
+            .chars()
+            .skip_while(|c| !c.is_ascii_digit())
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
+        if digits.is_empty() {
+            continue;
+        }
+        rust.push_str(&format!("pub const {name}: i32 = {digits};\n"));
+    }
+
+    let generated = out.join("test.rs");
+    std::fs::write(&generated, rust)
+        .unwrap_or_else(|e| panic!("failed to write {}: {e}", generated.display()));
 }
 
 /// Lookup order: `ENDUROX_MKFLDHDR`, the Enduro/X checkout beside the
@@ -45,7 +81,7 @@ fn find_mkfldhdr(manifest_dir: &Path) -> PathBuf {
         .map(|parent| parent.join("endurox/mkfldhdr/mkfldhdr"));
     if let Some(path) = sibling {
         if path.exists() {
-            return path;
+            return PathBuf::from(path);
         }
     }
 

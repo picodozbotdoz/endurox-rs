@@ -46,6 +46,19 @@ static LINK_ANCHORS: LinkAnchors = LinkAnchors([
     raw::tplogex as *const (),
 ]);
 
+/// Validate a native byte-string constant as NUL-terminated UTF-8 at compile
+/// time, for `const` exports that mirror native string macros.
+pub(crate) const fn native_text(bytes: &'static [u8]) -> &'static str {
+    let text = match std::ffi::CStr::from_bytes_with_nul(bytes) {
+        Ok(text) => text,
+        Err(_) => panic!("native constant must be a NUL-terminated C string"),
+    };
+    match std::str::from_utf8(text.to_bytes()) {
+        Ok(text) => text,
+        Err(_) => panic!("native constant must contain valid UTF-8"),
+    }
+}
+
 #[cfg(feature = "async")]
 mod async_atmi;
 mod atmictx;
@@ -53,10 +66,12 @@ mod atmictx_log;
 mod atmictx_srv;
 mod atmictx_ubf;
 mod atmictx_xatmi;
+#[cfg(any(feature = "dlm", has_dlm_fields))]
 pub mod dlm;
 mod errors;
 mod flags;
 mod nstdutil;
+#[cfg(any(feature = "saga", has_saga_fields))]
 mod saga;
 mod script_buffers;
 mod tpscript;
@@ -86,6 +101,7 @@ pub use atmictx_srv::{
     RustServiceCallback, ServerHooks, TpReturnStatus,
 };
 pub use atmictx_ubf::{BFldLocInfo, UbfExprCallback, UbfExprCallback2, UbfExprTree, UbfFieldType};
+#[cfg(any(feature = "dlm", has_dlm_fields))]
 pub use dlm::{TpDlmCtl, TpDlmTimeout};
 pub use errors::*;
 pub use flags::*;
@@ -102,10 +118,11 @@ pub const NDRX_TPSCR_REPLACE: i64 = raw::NDRX_TPSCR_REPLACE as i64;
 pub const NDRX_TPSCR_FLAT: i64 = raw::NDRX_TPSCR_FLAT as i64;
 /// Scripting engine init string selecting the Python engine (endurox-python), for use
 /// with [`TpScrCfg::engine`]. Mirrors the native `NDRX_SCR_INITSTRING_PYTHON` macro.
-pub const NDRX_SCR_INITSTRING_PYTHON: &str = dlm::native_text(raw::NDRX_SCR_INITSTRING_PYTHON);
+pub const NDRX_SCR_INITSTRING_PYTHON: &str = native_text(raw::NDRX_SCR_INITSTRING_PYTHON);
 /// Initial `tpscr_cfg_t` structure version. [`TpScrCfg::new`] stamps this so the plugin
 /// interprets the configuration's fields.
 pub const NDRX_SCR_CFG_VERSION_1: i32 = raw::NDRX_SCR_CFG_VERSION_1 as i32;
+#[cfg(any(feature = "saga", has_saga_fields))]
 pub use saga::{TpSagaCtl, TpTxStatus, Xid};
 pub use tpsvcinfo::TpSvcInfo;
 pub use trace::TpTraceSpan;

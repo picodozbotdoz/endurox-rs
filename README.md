@@ -5,6 +5,14 @@ Rust bindings for Enduro/X.
 The binding requires matching Enduro/X v9 headers and libraries. Rebuild all
 consumers; suspended transaction tokens from v8 must not be reused with v9.
 
+The Saga and DLM modules need a native Enduro/X that ships their APIs and
+field tables (`tpsaga*`, `tpdlm*`, the `TMSAGA_*`/`EX_DLM_*` field ids).
+Public runtime packages do not include them: `build.rs` probes the native
+headers and compiles `endurox_rs::saga` / `endurox_rs::dlm` only when the
+macros are present. The `saga` and `dlm` cargo features force them in (the
+build then fails loudly on installs without native support), so a crate that
+requires these APIs should opt in instead of failing later at runtime.
+
 | Area | Rust API |
 | --- | --- |
 | Saga participants | `tpsagaenlist`, `tpsagaend`, `tpsagaget`, `tpsagaupdate`, `tpsagaleave`, `TpSagaCtl` |
@@ -182,6 +190,19 @@ Applications generate their own constants from their field table with
 `mkfldhdr -m4`; the library does not export test fields or run `mkfldhdr` when
 built as a dependency.
 
+For hand-written constants there is the `ubf_fid!` macro. A UBF field id packs
+the field type into its high bits — `(type << 25) | number` — and a plain
+number without those bits fails at runtime with `BBADFLD`:
+
+```rust
+use endurox_rs::ubf_fid;
+
+/// string field 1100 (mind any `*base` line of the matching `.ud` table)
+const ACCT_ID: i32 = ubf_fid!(STRING, 1100);
+/// long field 1005
+const PAGE_SIZE: i32 = ubf_fid!(LONG, 1005);
+```
+
 ```rust,no_run
 use endurox_rs::{AtmiCtx, UbfDeserialize, UbfSerialize};
 use ubf_fields as f;
@@ -261,7 +282,9 @@ Occurrences have explicit ownership rules:
   shorter vector removes the stale tail. Avoid overlapping that suffix with
   another mapped field.
 - A top-level optional field reads absence as `None`; writing `None` removes
-  its occurrence and everything after it. In repeated pointer and embedded VIEW
+  its occurrence and everything after it. Optionals therefore **replace,
+  never merge**: `Some(v)` overwrites the whole suffix starting at the field's
+  occurrence, it does not append. In repeated pointer and embedded VIEW
   mappings, `Option<T>` instead uses a native NULL placeholder, preserving gaps.
 - Repeated inline UBF and scalar fields have no unambiguous NULL marker.
   Wrap optional elements or inner collections in a mapped struct instead of
@@ -315,6 +338,16 @@ an error before the group is written.
 A group may not contain another `group` or `flatten` field,
 because a flat buffer has only one occurrence axis. Because a group is plain
 occurrences (no pointers), it marshals across `tpcall` intact.
+
+This flat layout is also the pattern for **multi-record list replies** (a
+service returning many records in one UBF): one `#[ubf(group)]` struct holds
+the per-record columns with the record's mandatory key as the anchor, and the
+parent maps it as a `Vec<Row>`. Never put an `Option<T>` column in such a row
+struct: optional scalar/inline-UBF members are rejected in groups, because a
+missing optional would punch a hole into the shared occurrence column and
+shift every later record. Model an absent value as a plain field with a
+sentinel or a `#[ubf(field = ..., default)]`-able type (for example an empty
+`String`) instead, and count the records in a separate metadata field.
 
 ## Compiled VIEW layouts
 

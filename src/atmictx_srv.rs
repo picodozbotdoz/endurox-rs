@@ -323,6 +323,12 @@ struct DispatchFrame {
     request_released: bool,
     /// A reply was issued or parked; any further one is discarded.
     replied: bool,
+    /// `tpcontinue()` released the dispatch back to Enduro/X, so returning
+    /// without a reply is this handler's intent, not a failure.
+    continued: bool,
+    /// The request was sent with `TPNOREPLY`: this call has no reply slot,
+    /// and the no-reply fallback must stay silent.
+    no_reply: bool,
     /// Reply held back until the handler returns.
     pending: Option<ServiceReply>,
 }
@@ -414,6 +420,7 @@ unsafe extern "C" fn rust_service_dispatch(svc_ptr: *mut raw::TPSVCINFO) {
     let outer_frame = DISPATCH_FRAME.with(|slot| {
         slot.replace(Some(DispatchFrame {
             request_released: (*svc_ptr).data.is_null(),
+            no_reply: (*svc_ptr).flags & raw::TPNOREPLY as i64 != 0,
             ..DispatchFrame::default()
         }))
     });
@@ -450,9 +457,12 @@ unsafe extern "C" fn rust_service_dispatch(svc_ptr: *mut raw::TPSVCINFO) {
         // Free an untaken request first, which also clears the auto-buffer.
         drop(untouched);
         ctx.reply_value(reply);
-    } else if !frame.replied && (panicked || cb.is_none()) {
-        // No handler, or it panicked before replying. Fail the call with the
-        // request if it is still here, otherwise with a fresh buffer.
+    } else if !frame.replied && !frame.continued && !frame.no_reply {
+        // No reply went out: the handler panicked, is missing, or returned
+        // without replying. Fail the call with the request if it is still
+        // here, otherwise with a fresh buffer. Without this the caller would
+        // wait for native dispatch fallback, which reports TPESVCERR with an
+        // empty buffer and loses the request contents.
         let err_ptr = match untouched {
             Some(buf) => buf.into_raw(),
             None => ctx
@@ -1061,11 +1071,20 @@ impl AtmiCtx {
 
     /// Release the current service dispatch without sending a reply.
     ///
+    /// Marks the dispatch frame as continued, so returning from the handler
+    /// without a reply afterwards is not treated as a failure.
+    ///
     /// # Safety
     ///
     /// Call only during service dispatch with long jumps disabled, preserving any request
     /// ownership needed for later completion.
     pub(crate) unsafe fn tpcontinue(&self) {
+        DISPATCH_FRAME.with(|slot| {
+            if let Some(frame) = slot.borrow_mut().as_mut() {
+                frame.continued = true;
+            }
+        });
+
         #[cfg(not(feature = "ctx-send"))]
         raw::tpcontinue();
 
@@ -1611,6 +1630,11 @@ impl AtmiCtx {
     /// handler returns: Enduro/X frees the request as part of replying, which
     /// must not happen while Rust code can still use it. Only the first reply
     /// of a call is sent; a later one is discarded and its buffer freed.
+    ///
+    /// A handler that returns without any reply gets an automatic `TPFAIL`
+    /// reply carrying the request buffer (or a fresh empty UBF when the
+    /// request is gone), except for `TPNOREPLY` requests and after
+    /// [`Self::tpcontinue`].
     pub fn tpreturn(&self, status: TpReturnStatus, rcode: i64, data: TypedBuffer<'_>, flags: i64) {
         self.submit_reply(
             ReplyKind::Return {

@@ -62,6 +62,13 @@ fn xatmi_server_replies_with_buffer_other_than_request() {
     run_xatmi_server_client_scenario_inner("reply-new", None, "single");
 }
 
+#[test]
+fn xatmi_server_fails_a_call_when_the_handler_returns_without_reply() {
+    run_xatmi_server_client_scenario("no-reply");
+    run_xatmi_server_client_scenario_with_feature("no-reply", "ctx-send");
+    run_xatmi_server_client_scenario_inner("no-reply", None, "single");
+}
+
 fn run_xatmi_server_client_scenario(scenario: &str) {
     run_xatmi_server_client_scenario_inner(scenario, None, "multi");
 }

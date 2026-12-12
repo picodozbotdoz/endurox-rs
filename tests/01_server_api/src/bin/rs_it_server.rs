@@ -239,6 +239,8 @@ fn rs_it_init(ctx: &AtmiCtx, _args: &[String]) -> AtmiResult<()> {
     ctx.tpadvertise("RS_IT_BAD_FORWARD", rs_it_bad_forward)?;
     ctx.tpadvertise("RS_IT_REPLY_NEW", rs_it_reply_new)?;
     ctx.tpadvertise("RS_IT_REPLY_UNTAKEN", rs_it_reply_untaken)?;
+    ctx.tpadvertise("RS_IT_NO_REPLY_KEPT", rs_it_no_reply_kept)?;
+    ctx.tpadvertise("RS_IT_NO_REPLY_TAKEN", rs_it_no_reply_taken)?;
     Ok(())
 }
 
@@ -459,6 +461,16 @@ fn rs_it_bad_forward(ctx: &AtmiCtx, svc: &mut TpSvcInfo<'_>) {
     if let Some(request) = svc.take_data_ubf() {
         ctx.tpforward_ubf("bad\0service", request, 0);
     }
+}
+
+/// Returns without replying and without touching the request: the dispatch
+/// fallback must fail the call and echo the request buffer back.
+fn rs_it_no_reply_kept(_ctx: &AtmiCtx, _svc: &mut TpSvcInfo<'_>) {}
+
+/// Consumes the request as UBF, then returns without replying: the fallback
+/// finds no request left and replies with a fresh empty buffer.
+fn rs_it_no_reply_taken(_ctx: &AtmiCtx, svc: &mut TpSvcInfo<'_>) {
+    let _ = svc.take_data_ubf();
 }
 
 fn rs_it_inplace(ctx: &AtmiCtx, svc: &mut TpSvcInfo<'_>) {

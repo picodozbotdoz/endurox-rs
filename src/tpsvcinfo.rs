@@ -139,12 +139,20 @@ impl<'ctx> TpSvcInfo<'ctx> {
     /// Take the service data buffer as a typed UBF buffer.
     ///
     /// Convenience wrapper over `take_data()` for the common case where the
-    /// request was sent as a UBF message.
+    /// request was sent as a UBF message. When the incoming buffer is not UBF
+    /// it stays owned by this `TpSvcInfo` and `None` is returned: a handler
+    /// that gives up there still leaves the dispatch fallback a request to
+    /// echo in its automatic failure reply.
     pub fn take_data_ubf(&mut self) -> Option<TypedUbf<'ctx>> {
         // A service that advertised a UBF interface but was handed something
         // else yields None rather than a UBF view over foreign bytes.
-        self.data
-            .take()
-            .and_then(|buf| TypedUbf::from_typed(buf).ok())
+        let buf = self.data.take()?;
+        match TypedUbf::from_typed_restore(buf) {
+            Ok(ubf) => Some(ubf),
+            Err(buf) => {
+                self.data = Some(buf);
+                None
+            }
+        }
     }
 }
