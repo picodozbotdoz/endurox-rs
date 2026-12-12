@@ -1062,22 +1062,32 @@ impl AtmiCtx {
     /// # Arguments
     ///
     /// - `eventname`: Event name tested against registered subscription expressions.
-    /// - `data`: Borrowed payload to send; its tracked length supplies the native message length.
+    /// - `data`: Optional payload; `None` posts the event without a buffer, matching
+    ///   native `tppost(eventname, NULL, 0, flags)` for payload-free domain events.
     /// - `flags`: XATMI operation flags; use `0` for the native default behavior.
     ///
     /// Returns the number of servers that consumed the event.
-    pub fn tppost(&self, eventname: &str, data: &TypedBuffer<'_>, flags: i64) -> AtmiResult<i32> {
+    pub fn tppost(
+        &self,
+        eventname: &str,
+        data: Option<&TypedBuffer<'_>>,
+        flags: i64,
+    ) -> AtmiResult<i32> {
         #[cfg(feature = "async")]
         let _resync = self.resync_replies();
         let c_event = CString::new(eventname)
             .map_err(|_| AtmiError::new(AtmiError::TPEINVAL, "event name contains NUL"))?;
+        let (data_ptr, data_len) = match data {
+            Some(buffer) => (buffer.as_ptr(), buffer.len() as c_long),
+            None => (ptr::null_mut(), 0),
+        };
 
         #[cfg(not(feature = "ctx-send"))]
         let rc = unsafe {
             raw::tppost(
                 c_event.as_ptr() as *mut c_char,
-                data.as_ptr(),
-                data.len() as c_long,
+                data_ptr,
+                data_len,
                 flags as c_long,
             )
         };
@@ -1087,8 +1097,8 @@ impl AtmiCtx {
             raw::Otppost(
                 self.c_ctx_ptr(),
                 c_event.as_ptr() as *mut c_char,
-                data.as_ptr(),
-                data.len() as c_long,
+                data_ptr,
+                data_len,
                 flags as c_long,
             )
         };

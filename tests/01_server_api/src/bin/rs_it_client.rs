@@ -30,6 +30,7 @@ fn run() -> Result<(), String> {
         "dispatch-threads" => return run_dispatch_threads(&ctx),
         "dynamic-advertise" => return run_dynamic_advertise(&ctx),
         "api-additions" => return run_api_additions(&ctx).map_err(|e| e.to_string()),
+        "events" => return run_events(&ctx).map_err(|e| e.to_string()),
         "reply-new" => return run_reply_new(&ctx),
         "reply-types" => return run_reply_types(&ctx),
         "inplace" => return run_inplace(&ctx),
@@ -419,18 +420,38 @@ fn assert_response(buf: &TypedUbf<'_>, rsp_fld: i32, expected: &str) -> Result<(
     Ok(())
 }
 
-fn run_api_additions(ctx: &AtmiCtx) -> Result<(), Box<dyn std::error::Error>> {
-    use endurox_rs::{dlm::*, TpDlmCtl, TPRECVONLY};
-    let mut request = ctx.tpalloc_ubf(1024)?;
+/// Event-bus flow: subscribe through RS_IT_SUBSCRIBE, post with and without a
+/// payload, and confirm delivery counts through RS_IT_EVENTCOUNT. Runs on any
+/// native install: the event APIs are stock XATMI surface.
+fn run_events(ctx: &AtmiCtx) -> Result<(), Box<dyn std::error::Error>> {
+    let request = ctx.tpalloc_ubf(1024)?;
     let mut reply = ctx.tpalloc_ubf(1024)?;
     ctx.tpcall("RS_IT_SUBSCRIBE", &request, &mut reply, 0)?;
     let subscription = reply.bget_long(ubf_fields::T_LONG_FLD, 0)?;
-    assert_eq!(ctx.tppost("RS_API_EVENT", &request, 0)?, 1);
+    assert_eq!(ctx.tppost("RS_API_EVENT", Some(&request), 0)?, 1);
+    wait_event_count(ctx, &request, &mut reply, 1);
+    // A payload-free post matches native tppost(eventname, NULL, 0, flags);
+    // the subscriber receives no buffer and the delivery still counts.
+    assert_eq!(ctx.tppost("RS_API_EVENT", None, 0)?, 1);
+    wait_event_count(ctx, &request, &mut reply, 2);
+    assert_eq!(ctx.tpunsubscribe(subscription, 0)?, 1);
+    assert_eq!(ctx.tppost("RS_API_EVENT", Some(&request), 0)?, 0);
+    assert_eq!(ctx.tppost("RS_API_EVENT", None, 0)?, 0);
+    Ok(())
+}
+
+/// Poll RS_IT_EVENTCOUNT until `expected` events have been delivered.
+fn wait_event_count(
+    ctx: &AtmiCtx,
+    request: &TypedUbf<'_>,
+    reply: &mut TypedUbf<'_>,
+    expected: i64,
+) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {
-        ctx.tpcall("RS_IT_EVENTCOUNT", &request, &mut reply, 0)?;
-        if reply.bget_long(ubf_fields::T_LONG_FLD, 0)? == 1 {
-            break;
+        ctx.tpcall("RS_IT_EVENTCOUNT", request, reply, 0).unwrap();
+        if reply.bget_long(ubf_fields::T_LONG_FLD, 0).unwrap() == expected {
+            return;
         }
         assert!(
             std::time::Instant::now() < deadline,
@@ -438,9 +459,9 @@ fn run_api_additions(ctx: &AtmiCtx) -> Result<(), Box<dyn std::error::Error>> {
         );
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
-    assert_eq!(ctx.tpunsubscribe(subscription, 0)?, 1);
-    assert_eq!(ctx.tppost("RS_API_EVENT", &request, 0)?, 0);
+}
 
+fn run_api_additions(ctx: &AtmiCtx) -> Result<(), Box<dyn std::error::Error>> {
     let filename = std::path::PathBuf::from(std::env::var("NDRX_APPHOME")?)
         .join("log/request-service.log")
         .to_string_lossy()
@@ -477,6 +498,21 @@ fn run_api_additions(ctx: &AtmiCtx) -> Result<(), Box<dyn std::error::Error>> {
     assert!(log.contains("SERVICE-REQUEST-LOG"));
     assert!(log.contains("CLIENT-REQUEST-LOG"));
 
+    #[cfg(feature = "dlm")]
+    run_dlm_additions(ctx)?;
+    #[cfg(not(feature = "dlm"))]
+    println!("skipping DLM additions: rebuild with --features dlm on a DLM-capable native");
+    Ok(())
+}
+
+/// DLM service additions. The bindings compile the `dlm` module only where
+/// the native install provides the DLM calls (build probe); this scenario's
+/// cargo feature is advisory and must be selected only on such installs.
+#[cfg(feature = "dlm")]
+fn run_dlm_additions(ctx: &AtmiCtx) -> Result<(), Box<dyn std::error::Error>> {
+    use endurox_rs::{dlm::*, TpDlmCtl, TPRECVONLY};
+    let mut request = ctx.tpalloc_ubf(1024)?;
+    let mut reply = ctx.tpalloc_ubf(1024)?;
     let mut ctl = TpDlmCtl::default();
     ctl.set_svcname("RS_IT_DLM")?.set_wait_time(1000)?;
     for action in ["success", "fail", "retry"] {
@@ -558,29 +594,6 @@ fn run_reply_types(ctx: &AtmiCtx) -> Result<(), String> {
     assert_eq!(generic.tptypes().unwrap().type_name, "CARRAY");
     assert_eq!(generic.as_bytes(), request.bwrite().unwrap());
     assert!(TypedUbf::from_typed(generic).is_err());
-    let mut request = request;
-    let mut ctl = endurox_rs::TpDlmCtl::default();
-    ctl.set_svcname("RS_IT_REPLY_IMAGE")
-        .unwrap()
-        .set_wait_time(1000)
-        .unwrap();
-    ctx.tpdlmmkcall(&mut request, &mut ctl)
-        .map_err(|e| e.to_string())?;
-    let mut output = build_echo_request(ctx, "KEEP")?;
-    assert_eq!(
-        ctx.tpdlmcall("RS_IT_REPLY_IMAGE", &mut request, &mut output, 0)
-            .unwrap_err()
-            .code,
-        AtmiError::TPEOTYPE
-    );
-    assert_eq!(
-        output.bget_string(ubf_fields::T_STRING_FLD, 0).unwrap(),
-        "KEEP"
-    );
-    let mut generic = output.into_inner();
-    ctx.tpdlmcall("RS_IT_REPLY_IMAGE", &mut request, &mut generic, 0)
-        .map_err(|e| e.to_string())?;
-    assert_eq!(generic.tptypes().unwrap().type_name, "CARRAY");
     let mut output = ctx.tpalloc_ubf(1024).map_err(|e| e.to_string())?;
     assert_eq!(
         ctx.tpcall("RS_IT_BAD_FORWARD", &request, &mut output, 0)
@@ -588,6 +601,37 @@ fn run_reply_types(ctx: &AtmiCtx) -> Result<(), String> {
             .code,
         AtmiError::TPESVCFAIL
     );
+    // The same reply-type checks driven through the DLM call path; the DLM
+    // service APIs exist only where the native install provides them (see
+    // run_dlm_additions). Consumes `request`; nothing above uses it after.
+    #[cfg(feature = "dlm")]
+    {
+        let mut request = request;
+        let mut ctl = endurox_rs::TpDlmCtl::default();
+        ctl.set_svcname("RS_IT_REPLY_IMAGE")
+            .unwrap()
+            .set_wait_time(1000)
+            .unwrap();
+        ctx.tpdlmmkcall(&mut request, &mut ctl)
+            .map_err(|e| e.to_string())?;
+        let mut output = build_echo_request(ctx, "KEEP")?;
+        assert_eq!(
+            ctx.tpdlmcall("RS_IT_REPLY_IMAGE", &mut request, &mut output, 0)
+                .unwrap_err()
+                .code,
+            AtmiError::TPEOTYPE
+        );
+        assert_eq!(
+            output.bget_string(ubf_fields::T_STRING_FLD, 0).unwrap(),
+            "KEEP"
+        );
+        let mut generic = output.into_inner();
+        ctx.tpdlmcall("RS_IT_REPLY_IMAGE", &mut request, &mut generic, 0)
+            .map_err(|e| e.to_string())?;
+        assert_eq!(generic.tptypes().unwrap().type_name, "CARRAY");
+    }
+    #[cfg(not(feature = "dlm"))]
+    println!("skipping DLM-driven reply-type checks: rebuild with --features dlm");
     Ok(())
 }
 
