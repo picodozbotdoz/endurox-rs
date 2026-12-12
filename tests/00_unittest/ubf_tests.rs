@@ -331,6 +331,7 @@ fn ubf_serde_derive_uses_field_tags_and_nested_structs() {
     assert_eq!(decoded, source);
 }
 
+#[cfg(has_v9_atmi)]
 #[test]
 fn ubf_dynamic_get_and_fast_add_match_field_types() {
     let _guard = endurox_test_env();
@@ -955,6 +956,7 @@ fn view_cannot_be_reallocated_below_its_layout() {
     ctx.tpterm().expect("tpterm failed");
 }
 
+#[cfg(has_v9_atmi)]
 /// A `BFLD_PTR` occurrence only accepts an owned buffer.
 ///
 /// Enduro/X converts between `BFLD_PTR` and the scalar types, so a plain
@@ -1238,6 +1240,7 @@ fn ubf_ptr_field_read_only_ubf_view() {
     ctx.tpterm().expect("tpterm failed");
 }
 
+#[cfg(has_v9_atmi)]
 /// `badd_fast` must transfer `BFLD_PTR` ownership exactly like the normal write
 /// path. It returns early on success, so it needs its own `mem::forget`;
 /// without it the target is freed the moment the call returns and the field is
@@ -1452,6 +1455,7 @@ fn pointer_fields_block_shallow_copy_and_inline_embed() {
     ctx.tpterm().expect("tpterm failed");
 }
 
+#[cfg(has_v9_atmi)]
 /// The fast-add batch writer must survive reallocation, and must make an
 /// intervening mutation impossible.
 ///
@@ -1459,6 +1463,7 @@ fn pointer_fields_block_shallow_copy_and_inline_embed() {
 /// cursor, so `badd_fast -> binit -> badd_fast` reported success while the
 /// field read back BNOTPRES. `FastAdder` borrows the buffer exclusively, so
 /// that sequence no longer compiles.
+#[cfg(has_v9_atmi)]
 #[test]
 fn fast_adder_survives_growth_and_excludes_other_mutations() {
     let _guard = endurox_test_env();
@@ -1618,9 +1623,11 @@ env
 #[path = "serde_complex.rs"]
 mod serde_complex;
 
+#[cfg(has_v9_atmi)]
 #[path = "script_buffer_tests.rs"]
 mod script_buffer_tests;
 
+#[cfg(any(feature = "dlm", has_dlm_fields, feature = "saga", has_saga_fields))]
 #[path = "api_additions.rs"]
 mod api_additions;
 

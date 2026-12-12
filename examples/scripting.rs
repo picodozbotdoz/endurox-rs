@@ -1,3 +1,4 @@
+#![cfg(has_v9_atmi)]
 //! Requires a configured Enduro/X environment and its Python scripting plugin
 //! in NDRX_PLUGINS, with the corresponding endurox Python package importable.
 use endurox_rs::{AtmiCtx, TpScrBuffers, TpScrResult, TpScrSlot as S, NDRX_TPSCR_FLAT};

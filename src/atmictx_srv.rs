@@ -242,6 +242,7 @@ impl Drop for ServerRuntimeGuard {
     }
 }
 
+#[cfg(has_srv_thread_hooks)]
 struct ServerThreadModeGuard {
     previous: c_int,
     previous_thread_init: Option<ServerInitHook>,
@@ -256,6 +257,7 @@ impl ServerThreadModeGuard {
     /// # Safety
     ///
     /// No other server runner may mutate native dispatch globals while this guard is alive.
+    #[cfg(has_srv_thread_hooks)]
     unsafe fn enable() -> Self {
         let previous = raw::_tmbuilt_with_thread_option;
         let previous_thread_init = raw::ndrx_G_tpsvrthrinit;
@@ -274,6 +276,7 @@ impl ServerThreadModeGuard {
 }
 
 /// Restore the native thread mode and worker hooks saved by this guard.
+#[cfg(has_srv_thread_hooks)]
 impl Drop for ServerThreadModeGuard {
     /// Restore the native thread mode and worker hooks saved by this guard.
     fn drop(&mut self) {
@@ -441,10 +444,11 @@ unsafe extern "C" fn rust_service_dispatch(svc_ptr: *mut raw::TPSVCINFO) {
         Err(_) => None,
     };
 
-    let panicked = match cb {
-        Some(handler) => catch_unwind(AssertUnwindSafe(|| handler(ctx, &mut svc))).is_err(),
-        None => false,
-    };
+    // The handler runs behind a panic guard; a panic unwinds to here and is
+    // reported through the no-reply fallback below.
+    if let Some(handler) = cb {
+        let _ = catch_unwind(AssertUnwindSafe(|| handler(ctx, &mut svc)));
+    }
 
     // The handler has returned or unwound, so nothing it held is alive any
     // more: a native reply can no longer free a buffer Rust still reaches.
@@ -669,6 +673,7 @@ unsafe fn hook_args(argc: c_int, argv: *mut *mut c_char) -> Vec<String> {
 ///
 /// Enduro/X must have initialized the worker’s ATMI TLS. The argument array and registered
 /// hooks must remain valid during the call.
+#[cfg(has_srv_thread_hooks)]
 unsafe extern "C" fn rust_thread_init(argc: c_int, argv: *mut *mut c_char) -> c_int {
     /// Keep the first failure only: later workers may fail for knock-on
     /// reasons, and the first one is the useful diagnosis.
@@ -726,6 +731,7 @@ unsafe extern "C" fn rust_thread_init(argc: c_int, argv: *mut *mut c_char) -> c_
 ///
 /// Call on the initialized worker before its ATMI session is terminated, while the server
 /// runner remains active.
+#[cfg(has_srv_thread_hooks)]
 unsafe extern "C" fn rust_thread_done() {
     let hook = match server_runtime().lock() {
         Ok(rt) => rt.thread_done_hook,
@@ -1572,6 +1578,7 @@ impl AtmiCtx {
         }
 
         let _runtime_guard = ServerRuntimeGuard;
+        #[cfg(has_srv_thread_hooks)]
         let _thread_mode_guard = unsafe { ServerThreadModeGuard::enable() };
 
         use std::os::unix::ffi::OsStrExt;

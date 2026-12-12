@@ -60,13 +60,28 @@ enum {
 };
 #endif
 
-/* Bindgen needs enum values for UBF macros containing explicit C casts. */
+/* Bindgen needs enum values for UBF macros containing explicit C casts, and
+ * cannot evaluate those macros itself. The four sentinel values are
+ * ABI-stable across every Enduro/X version (ubf.h in shipped 8.0.10-2 and
+ * public master both spell them (BFLDID)0/(BFLDID)0/(BFLDID)-1/(BFLDID)128),
+ * so installs that define the macros use them verbatim and the rest fall
+ * back to the same literals. These are fixed sentinel constants, not
+ * field-table ids. */
+#ifdef BBADFLDID
 enum {
     NDRX_RS_BBADFLDID = BBADFLDID,
     NDRX_RS_BFIRSTFLDID = BFIRSTFLDID,
     NDRX_RS_BBADFLDOCC = BBADFLDOCC,
     NDRX_RS_BFLDOCCMAX = BFLDOCCMAX,
 };
+#else
+enum {
+    NDRX_RS_BBADFLDID = 0,
+    NDRX_RS_BFIRSTFLDID = 0,
+    NDRX_RS_BBADFLDOCC = -1,
+    NDRX_RS_BFLDOCCMAX = 128,
+};
+#endif
 
 /* Native Saga callback fields used by XATMI participant services; gated like
  * the DLM ids above (see the comment there). */

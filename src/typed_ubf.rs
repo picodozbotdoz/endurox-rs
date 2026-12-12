@@ -253,12 +253,14 @@ impl<'ctx> IntoUbfValue<'ctx> for TypedUbf<'ctx> {
 ///
 /// Holds the buffer mutably so nothing else can mutate it while the cached
 /// field position is live. Reallocation during a batch is handled internally.
+#[cfg(has_v9_atmi)]
 pub struct FastAdder<'a, 'ctx> {
     ubf: &'a mut TypedUbf<'ctx>,
     loc: BFldLocInfo,
 }
 
 /// Fast appends while holding an exclusive borrow of the destination UBF.
+#[cfg(has_v9_atmi)]
 impl<'ctx> FastAdder<'_, 'ctx> {
     /// Append one occurrence using the cached position.
     ///
@@ -665,6 +667,7 @@ impl<'ctx> TypedUbf<'ctx> {
     /// # Ok(())
     /// # }
     /// ```
+    #[cfg(has_v9_atmi)]
     pub fn fast_adder<'a>(&'a mut self) -> FastAdder<'a, 'ctx> {
         FastAdder {
             ubf: self,
@@ -1500,20 +1503,18 @@ impl<'ctx> TypedUbf<'ctx> {
     pub fn tplogprintubf(&self, level: i32, title: &str) -> UbfResult<()> {
         let title =
             CString::new(title).map_err(|e| UbfError::new(UbfError::BEINVAL, e.to_string()))?;
+        // The native declaration spells the title `char *` although the
+        // function does not mutate it; the caller only ever holds `&str`.
+        let title = title.as_ptr() as *mut c_char;
 
         #[cfg(not(feature = "ctx-send"))]
         unsafe {
-            raw::tplogprintubf(level as c_int, title.as_ptr(), self.as_ubfh())
+            raw::tplogprintubf(level as c_int, title, self.as_ubfh())
         };
 
         #[cfg(feature = "ctx-send")]
         unsafe {
-            raw::Otplogprintubf(
-                self.inner.ctx.c_ctx_ptr(),
-                level as c_int,
-                title.as_ptr(),
-                self.as_ubfh(),
-            )
+            raw::Otplogprintubf(self.inner.ctx.c_ctx_ptr(), level as c_int, title, self.as_ubfh())
         };
 
         Ok(())

@@ -5,6 +5,7 @@ use std::os::raw::{c_long, c_void};
 
 impl AtmiCtx {
     /// Open automatic resource managers, or all configured RMs with `TPTXOPENALL`.
+    #[cfg(has_v9_atmi)]
     pub fn tpopen2(&self, flags: i64) -> AtmiResult<()> {
         #[cfg(feature = "async")]
         let _resync = self.resync_replies();
@@ -19,6 +20,7 @@ impl AtmiCtx {
 
     /// Open the configured resource manager `name`.
     /// `flags` is reserved; use zero. Manual RMs require explicit start/end calls.
+    #[cfg(has_v9_atmi)]
     pub fn tprmopen(&self, name: &str, flags: i64) -> AtmiResult<()> {
         #[cfg(feature = "async")]
         let _resync = self.resync_replies();
@@ -35,6 +37,7 @@ impl AtmiCtx {
 
     /// Close the configured resource manager `name`.
     /// `flags` is reserved; use zero. Manual RMs require explicit start/end calls.
+    #[cfg(has_v9_atmi)]
     pub fn tprmclose(&self, name: &str, flags: i64) -> AtmiResult<()> {
         #[cfg(feature = "async")]
         let _resync = self.resync_replies();
@@ -51,6 +54,7 @@ impl AtmiCtx {
 
     /// Associate the current transaction with the configured resource manager `name`.
     /// `flags` is reserved; use zero. Manual RMs require explicit start/end calls.
+    #[cfg(has_v9_atmi)]
     pub fn tprmstart(&self, name: &str, flags: i64) -> AtmiResult<()> {
         #[cfg(feature = "async")]
         let _resync = self.resync_replies();
@@ -67,6 +71,7 @@ impl AtmiCtx {
 
     /// End the current transaction association with the configured resource manager `name`.
     /// `flags` is reserved; use zero. Manual RMs require explicit start/end calls.
+    #[cfg(has_v9_atmi)]
     pub fn tprmend(&self, name: &str, flags: i64) -> AtmiResult<()> {
         #[cfg(feature = "async")]
         let _resync = self.resync_replies();
@@ -86,6 +91,7 @@ impl AtmiCtx {
     ///
     /// # Safety
     /// Any use must obey the provider's type, lifetime and thread restrictions.
+    #[cfg(has_v9_atmi)]
     pub unsafe fn tpgetconnrm(&self, rmid: i32) -> AtmiResult<*mut c_void> {
         #[cfg(not(feature = "ctx-send"))]
         let pointer = unsafe { raw::tpgetconnrm(rmid) };

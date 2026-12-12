@@ -904,6 +904,7 @@ impl AtmiCtx {
     /// - `loc`: Valid fast-append cursor for the current destination allocation.
     ///
     #[inline]
+    #[cfg(has_v9_atmi)]
     pub(crate) fn baddfast_value(
         &self,
         ubf: &mut TypedUbf<'_>,
@@ -930,6 +931,7 @@ impl AtmiCtx {
                 &mut loc.inner,
             )
         }
+
     }
 
     /// Copy an occurrence in its stored native representation without type conversion.
@@ -1268,17 +1270,57 @@ impl AtmiCtx {
     /// makes the common pointer-free answer a single step rather than a walk
     /// over the whole buffer.
     pub fn ubf_has_pointer_fields(&self, ubf: &TypedUbf<'_>) -> UbfResult<bool> {
-        #[cfg(not(feature = "ctx-send"))]
-        let rc = unsafe { raw::Bhasptr(ubf.as_ubfh()) };
+        #[cfg(has_v9_atmi)]
+        {
+            #[cfg(not(feature = "ctx-send"))]
+            let rc = unsafe { raw::Bhasptr(ubf.as_ubfh()) };
 
-        #[cfg(feature = "ctx-send")]
-        let rc = unsafe { raw::OBhasptr(self.c_ctx_ptr(), ubf.as_ubfh()) };
+            #[cfg(feature = "ctx-send")]
+            let rc = unsafe { raw::OBhasptr(self.c_ctx_ptr(), ubf.as_ubfh()) };
 
-        if rc < 0 {
-            Err(self.ubf_last_error())
-        } else {
-            Ok(rc == raw::EXTRUE as c_int)
+            if rc < 0 {
+                Err(self.ubf_last_error())
+            } else {
+                Ok(rc == raw::EXTRUE as c_int)
+            }
         }
+
+        // Portable substitute for older native installs: walk the buffer and
+        // recurse through inline `BFLD_UBF` occurrences the way `Bhasptr` does.
+        #[cfg(not(has_v9_atmi))]
+        Self::has_pointers_walk(ubf, 32)
+    }
+
+    /// Portable `Bhasptr` fallback used when the native install does not
+    /// provide it. Exceeding the inline-nesting budget answers `true`
+    /// conservatively: shallow copies reject pointer-free candidates only,
+    /// so a wrong `true` is safe while a wrong `false` is not.
+    #[cfg(not(has_v9_atmi))]
+    fn has_pointers_walk(ubf: &TypedUbf<'_>, depth: u32) -> UbfResult<bool> {
+        if depth == 0 {
+            return Ok(true);
+        }
+        let mut iter = ubf.bnext();
+        while let Some(field) = iter.next()? {
+            match field.field_type {
+                // A view occurrence can reference pointer targets just like
+                // a pointer field; without `Bhasptr` there is no cheap way to
+                // look inside, so answer conservatively.
+                UbfFieldType::View => return Ok(true),
+                UbfFieldType::Ptr => return Ok(true),
+                UbfFieldType::Ubf => {
+                    let inner = ubf.bget_ubf(field.field_id, field.occurrence)?;
+                    let wrapped = unsafe {
+                        TypedUbf::borrowed_from_raw(ubf.ctx(), inner.as_ubfh() as *mut c_char)
+                    };
+                    if Self::has_pointers_walk(&wrapped, depth - 1)? {
+                        return Ok(true);
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(false)
     }
 
     /// Copy the full contents of `src` into `dst`.

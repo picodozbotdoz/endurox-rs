@@ -7,10 +7,12 @@
 //!
 //! # Scripting
 //!
-//! Start with the [scripting guide](TpScrVm) for setup, a complete Python example,
-//! Rust callbacks, error propagation, bytecode, and cleanup. [`TpScrBuffers`]
-//! explains the parameter/input/output slots, aliases, and ownership transfer.
-//! Create a VM with [`AtmiCtx::tpscrinit`]; its methods retain the native `tpscr*` names.
+//! Where the native install provides the v9 scripting configuration APIs
+//! (probed as `has_v9_atmi`), start with the `TpScrVm` scripting guide for
+//! setup, a complete Python example, Rust callbacks, error propagation,
+//! bytecode, and cleanup. `TpScrBuffers` explains the parameter/input/output
+//! slots, aliases, and ownership transfer. Create a VM with
+//! `AtmiCtx::tpscrinit`; its methods retain the native `tpscr*` names.
 #![allow(
     dead_code,
     non_camel_case_types,
@@ -73,9 +75,12 @@ mod flags;
 mod nstdutil;
 #[cfg(any(feature = "saga", has_saga_fields))]
 mod saga;
+#[cfg(has_v9_atmi)]
 mod script_buffers;
+#[cfg(has_v9_atmi)]
 mod tpscript;
 mod tpsvcinfo;
+#[cfg(has_v9_atmi)]
 mod trace;
 mod typed_buf;
 mod typed_ubf;
@@ -106,31 +111,41 @@ pub use dlm::{TpDlmCtl, TpDlmTimeout};
 pub use errors::*;
 pub use flags::*;
 pub use nstdutil::NdrxStdCfgStr;
+#[cfg(has_v9_atmi)]
 pub use script_buffers::{TpScrBuffers, TpScrSlot};
+#[cfg(has_v9_atmi)]
 pub use tpscript::{
     TpScrCallback, TpScrCallbackContext, TpScrCfg, TpScrError, TpScrResult, TpScrVm,
 };
 /// Load a script unit as a package that may contain submodules.
+#[cfg(has_v9_atmi)]
 pub const NDRX_TPSCR_PACKAGE: i64 = raw::NDRX_TPSCR_PACKAGE as i64;
 /// Replace or reload an existing script registration.
+#[cfg(has_v9_atmi)]
 pub const NDRX_TPSCR_REPLACE: i64 = raw::NDRX_TPSCR_REPLACE as i64;
 /// Treat a loaded script name as literal text instead of splitting it at dots.
+#[cfg(has_v9_atmi)]
 pub const NDRX_TPSCR_FLAT: i64 = raw::NDRX_TPSCR_FLAT as i64;
 /// Scripting engine init string selecting the Python engine (endurox-python), for use
 /// with [`TpScrCfg::engine`]. Mirrors the native `NDRX_SCR_INITSTRING_PYTHON` macro.
+#[cfg(has_v9_atmi)]
 pub const NDRX_SCR_INITSTRING_PYTHON: &str = native_text(raw::NDRX_SCR_INITSTRING_PYTHON);
 /// Initial `tpscr_cfg_t` structure version. [`TpScrCfg::new`] stamps this so the plugin
 /// interprets the configuration's fields.
+#[cfg(has_v9_atmi)]
 pub const NDRX_SCR_CFG_VERSION_1: i32 = raw::NDRX_SCR_CFG_VERSION_1 as i32;
 #[cfg(any(feature = "saga", has_saga_fields))]
 pub use saga::{TpSagaCtl, TpTxStatus, Xid};
 pub use tpsvcinfo::TpSvcInfo;
+#[cfg(has_v9_atmi)]
 pub use trace::TpTraceSpan;
 pub use typed_buf::{ReplyBuffer, TpTypeInfo, TypedBuffer};
 pub use typed_ubf::{
-    BorrowedBuffer, BorrowedUbf, FastAdder, IntoUbfValue, TypedUbf, UbfField, UbfGetValue,
+    BorrowedBuffer, BorrowedUbf, IntoUbfValue, TypedUbf, UbfField, UbfGetValue,
     UbfIterator, UbfValue,
 };
+#[cfg(has_v9_atmi)]
+pub use typed_ubf::FastAdder;
 pub use typed_view::{BvNextState, IntoViewValue, TypedView, ViewValue};
 pub use types::{ClientId, TpTranId};
 pub use ubf_search::{BorrowedView, UbfFieldRef};
@@ -265,6 +280,7 @@ impl TpQCtl {
 
     /// Return the queued message's original W3C traceparent, or empty when absent.
     /// This field is output-only; `TPQKEEPORIG` preserves originator metadata.
+    #[cfg(has_v9_atmi)]
     pub fn traceparent(&self) -> String {
         fixed_cstr_to_string(&self.inner.traceparent)
     }

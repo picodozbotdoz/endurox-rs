@@ -9,6 +9,8 @@ fn main() {
     println!("cargo:rustc-check-cfg=cfg(endurox_pollable)");
     println!("cargo:rustc-check-cfg=cfg(has_dlm_fields)");
     println!("cargo:rustc-check-cfg=cfg(has_saga_fields)");
+    println!("cargo:rustc-check-cfg=cfg(has_v9_atmi)");
+    println!("cargo:rustc-check-cfg=cfg(has_srv_thread_hooks)");
     // --- 1) Parse env flags --------------------------------------------------
     // We accept typical envs:
     //   CFLAGS   -> -I / -D (compile-time)
@@ -78,6 +80,75 @@ fn main() {
     }
     if macro_visible(&manifest_dir, &include_dirs, &defines, "TMSAGA_NAME") {
         println!("cargo:rustc-cfg=has_saga_fields");
+    }
+    // The bindings target the Enduro/X v9 API surface. Public 8.0.x runtime
+    // packages lack the trace, scripting-configuration, named-RM and queue
+    // metadata additions together with the UBF pointer helpers; probe a TU
+    // that references them all and compile the dependent modules and methods
+    // only when the native install provides them.
+    if code_compiles(
+        &manifest_dir,
+        &include_dirs,
+        &defines,
+        r##"
+        #include "wrapper.h"
+        #include <stddef.h>
+        int endurox_rs_v9_type = (int)sizeof(tpscr_cfg_t)
+            + (int)sizeof(tpscr_vm_t);
+        int endurox_rs_v9_field = (int)offsetof(tpqctl_t, traceparent);
+        /* NDRX_SCR_INITSTRING_PYTHON is a string literal: take its size
+         * instead of folding the pointer into the numeric sum. */
+        long endurox_rs_v9_str = (long)sizeof(NDRX_SCR_INITSTRING_PYTHON);
+        void *endurox_rs_v9_fns[] = {
+            (void *)tpopen2, (void *)tprmopen, (void *)tprmclose,
+            (void *)tprmstart, (void *)tprmend, (void *)tpgetconnrm,
+            (void *)tptracecontextset, (void *)tptracecontextget,
+            (void *)tptracestateset, (void *)tptracestateget,
+            (void *)tptraceevent, (void *)tptracespanbegin,
+            (void *)tptracespanend, (void *)tpcontexttagset,
+            (void *)tpcontexttagclear, (void *)tpcontexttagclearall,
+            (void *)tpexport2, (void *)tpbufcmp,
+            (void *)tpext_getreplyqfd, (void *)Bhasptr, (void *)OBhasptr,
+            (void *)OCBaddfast, (void *)tpscrinit, (void *)tpscrload,
+            (void *)tpscrloadstr, (void *)tpscrcomp, (void *)tpscrexec,
+            (void *)tpscrunload, (void *)tpscruninit, (void *)tpscrregcb,
+            (void *)tpscrunregcb, (void *)tpscrseterror,
+            (void *)tpscrerrno, (void *)tpscrerror, (void *)tpscrfree,
+            (void *)Otpscrinit, (void *)Otpscrload, (void *)Otpscrloadstr,
+            (void *)Otpscrcomp, (void *)Otpscrexec, (void *)Otpscrunload,
+            (void *)Otpscruninit, (void *)Otpscrregcb,
+            (void *)Otpscrunregcb, (void *)Otpscrseterror,
+            (void *)Otpscrerrno, (void *)Otpscrerror, (void *)Otpscrfree,
+        };
+        long endurox_rs_v9_consts = NDRX_TPSCR_PACKAGE + NDRX_TPSCR_REPLACE
+            + NDRX_TPSCR_FLAT
+            + NDRX_SCR_CFG_VERSION_1 + NDRX_SCR_INITSTRING_BUFSZ
+            + TPQKEEPORIG + TPCTXTAG_PROCESS + TPCTXTAG_THREAD
+            + TPCTXTAG_NEXT + TPCTXTAG_LOG + TPCTXTAG_TRACE
+            + TPCTXTAG_BOTH + TPTRACE_F_ACTIVE + TPTRACE_F_NEW_ROOT
+            + TPTRACE_STATUS_UNSET + TPTRACE_STATUS_OK
+            + TPTRACE_STATUS_ERROR + NDRX_TRACEPARENT_LEN
+            + NDRX_TRACE_STATE_MAX + TPTXOPENALL + TPEXT_RMPING_MODE2
+            + TPEXT_RMPING_PREVRECON;
+        "##,
+    ) {
+        println!("cargo:rustc-cfg=has_v9_atmi");
+    }
+    // Dispatch-thread integration installs the native worker hook globals,
+    // which older runtime packages do not export.
+    if code_compiles(
+        &manifest_dir,
+        &include_dirs,
+        &defines,
+        r##"
+        #include "wrapper.h"
+        int *endurox_rs_srv_hooks[] = {
+            (int *)ndrx_G_tpsvrthrinit, (int *)ndrx_G_tpsvrthrdone,
+            &_tmbuilt_with_thread_option,
+        };
+        "##,
+    ) {
+        println!("cargo:rustc-cfg=has_srv_thread_hooks");
     }
 
     // --- 3) Generate bindings with bindgen -----------------------------------
@@ -172,6 +243,8 @@ fn macro_visible(
         command.arg(format!("-D{def}"));
     }
 
+    command.stderr(Stdio::null());
+
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(_) => return false,
@@ -194,6 +267,57 @@ fn macro_visible(
     }
     let text = String::from_utf8_lossy(&output.stdout);
     text.contains(&marker)
+}
+
+/// Report whether a small C translation unit compiles against the header
+/// environment this build resolved. Used for symbol-, type-, and
+/// struct-member availability probes.
+fn code_compiles(
+    manifest_dir: &Path,
+    include_dirs: &[String],
+    defines: &[String],
+    code: &str,
+) -> bool {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let cc = env::var("CC").unwrap_or_else(|_| "cc".to_string());
+    let mut command = Command::new(&cc);
+    command
+        .arg("-c")
+        .arg("-x")
+        .arg("c")
+        .arg("-o")
+        .arg("/dev/null")
+        .arg("-I")
+        .arg(manifest_dir.join("include"))
+        .stdin(Stdio::piped());
+    for dir in include_dirs {
+        command.arg("-I").arg(dir);
+    }
+    for def in defines {
+        command.arg(format!("-D{def}"));
+    }
+
+    command.stderr(Stdio::null());
+
+    let mut child = match command.spawn() {
+        Ok(child) => child,
+        Err(_) => return false,
+    };
+    if child
+        .stdin
+        .take()
+        .and_then(|mut stdin| stdin.write_all(code.as_bytes()).ok())
+        .is_none()
+    {
+        let _ = child.kill();
+        return false;
+    }
+    match child.wait() {
+        Ok(status) => status.success(),
+        Err(_) => false,
+    }
 }
 
 fn compiler_builtin_include_dir() -> Option<String> {
