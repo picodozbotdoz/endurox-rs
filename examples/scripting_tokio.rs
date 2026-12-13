@@ -1,9 +1,13 @@
-#![cfg(has_v9_atmi)]
 //! Tokio scripting with native resources confined to a blocking worker.
 //! Configure Enduro/X and the Python provider in NDRX_PLUGINS before running:
 //! cargo run --features tokio --example scripting_tokio
+//!
+//! The v9 scripting API (`tpscr*`) is gated on the `has_v9_atmi` build probe;
+//! installs without it print a skip note instead of failing to build.
+#[cfg(has_v9_atmi)]
 use endurox_rs::{AtmiCtx, TpScrBuffers, TpScrError, TpScrResult, TpScrSlot, NDRX_TPSCR_FLAT};
 
+#[cfg(has_v9_atmi)]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -42,4 +46,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("{}", String::from_utf8(reply)?);
         Ok::<(), Box<dyn std::error::Error>>(())
     })
+}
+
+/// Stock fallback: this Enduro/X install does not provide the v9 scripting API.
+#[cfg(not(has_v9_atmi))]
+fn main() {
+    println!("skipped: this example needs the Enduro/X v9 scripting APIs (tpscr*)");
 }

@@ -1,8 +1,12 @@
-#![cfg(has_v9_atmi)]
 //! Requires a configured Enduro/X environment and its Python scripting plugin
 //! in NDRX_PLUGINS, with the corresponding endurox Python package importable.
+//!
+//! The v9 scripting API (`tpscr*`) is gated on the `has_v9_atmi` build probe;
+//! installs without it print a skip note instead of failing to build.
+#[cfg(has_v9_atmi)]
 use endurox_rs::{AtmiCtx, TpScrBuffers, TpScrResult, TpScrSlot as S, NDRX_TPSCR_FLAT};
 
+#[cfg(has_v9_atmi)]
 fn main() -> TpScrResult<()> {
     let ctx = AtmiCtx::new()?;
     ctx.tpinit()?;
@@ -30,4 +34,10 @@ fn main() -> TpScrResult<()> {
     let output = buffers.take(S::Output)?.unwrap();
     println!("{}", String::from_utf8_lossy(output.as_bytes()));
     Ok(())
+}
+
+/// Stock fallback: this Enduro/X install does not provide the v9 scripting API.
+#[cfg(not(has_v9_atmi))]
+fn main() {
+    println!("skipped: this example needs the Enduro/X v9 scripting APIs (tpscr*)");
 }

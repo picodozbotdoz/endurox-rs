@@ -5,9 +5,12 @@ edition = "2021"
 publish = false
 
 [features]
-# The api-additions scenario exercises the DLM service APIs, which need a
-# native Enduro/X providing them; public runtime packages gate it out.
-default = ["dlm"]
+# The DLM scenario (`api-additions`) needs a native Enduro/X providing the
+# DLM service APIs; the bindings compile that module in only where the
+# build probe finds it, and the cargo feature is advisory. Default builds
+# (stock public installs) therefore exclude it: pass --features dlm through
+# run.sh's CRATE_FEATURE only on DLM-capable natives.
+default = []
 ctx-send = ["endurox-rs/ctx-send"]
 dlm = ["endurox-rs/dlm"]
 
