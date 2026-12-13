@@ -537,7 +537,9 @@ the normal blocking XATMI call path, or `AtmiCtx::tpacall` plus
 Async support uses a runtime-neutral call state machine with an explicitly
 selected reply-fd driver. Async features also enable `ctx-send`, ensuring each
 adapter owns a distinct Enduro/X Object API context. Tokio-native integration
-is optional:
+is optional. For a production consumer pattern — the feature matrix a gateway
+really induces, `ctx-send` obligations, the Plan-B export flow and
+troubleshooting — see `docs/gateway-build.md` (the finledger httpd case):
 
 ```toml
 [dependencies]
