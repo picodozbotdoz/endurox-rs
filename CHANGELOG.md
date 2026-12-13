@@ -4,8 +4,13 @@ The crate version is a monotonically increasing patch number; notable
 changes are summarized here, newest first. Breaking changes during the
 development phase are expected and called out.
 
-## [Unreleased] — it2
+## [0.1.350] — 2026-12-13 (it2)
 
+- `01_server_api`: new `panic` scenario — a service that panics with the
+  request still owned fails the call with TPESVCFAIL and returns the request;
+  one that panics after taking the request returns a fresh empty buffer
+  (no double free, no leaked edits); three rounds of each leave dispatch
+  healthy; a CARRAY echo (embedded NUL/high bytes) round-trips afterwards.
 - **Breaking:** `AtmiCtx::tppost` takes the payload as
   `Option<&TypedBuffer>`; `None` posts the event without a buffer, matching
   native `tppost(eventname, NULL, 0, flags)` for payload-free domain events.
