@@ -783,3 +783,8 @@ Use the existing Enduro/X logging configuration for a short verbose diagnosis.
 Saga registration accepts an optional timeout in seconds (zero adds no limit).
 The first registration bounds the global deadline and subsequent renewals;
 lookup returns the original timeout and updates preserve it.
+
+Executing the numbered IT suites against a live local domain (Modal-built
+binaries, mqueue limits, per-scenario expectations, teardown checks) is
+documented in `docs/it-runtime-validation.md`; the first full execution and
+its findings are recorded there.
