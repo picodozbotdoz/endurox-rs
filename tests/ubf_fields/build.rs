@@ -49,11 +49,18 @@ fn main() {
         let Some(token) = fields.next() else {
             continue;
         };
-        // The value token is `(BFLDID32)1667894853` with optional extra
-        // parentheses; keep the decimal digits only.
-        let digits: String = token
+        // The value token is `((BFLDID32)1667894853)`; other mkfldhdr
+        // versions may emit the bare decimal. The field id is always the
+        // trailing digit run: strip any trailing cast parentheses, then take
+        // the digits after the last non-digit. Scanning from the first
+        // digit would stop inside the `BFLDID32` type name and yield the
+        // constant `32` for every field.
+        let trimmed = token.trim_end_matches(')');
+        let start = trimmed
+            .rfind(|c: char| !c.is_ascii_digit())
+            .map_or(0, |pos| pos + 1);
+        let digits: String = trimmed[start..]
             .chars()
-            .skip_while(|c| !c.is_ascii_digit())
             .take_while(|c| c.is_ascii_digit())
             .collect();
         if digits.is_empty() {
