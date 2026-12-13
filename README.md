@@ -132,6 +132,38 @@ the number of servers that consumed the event; `tpunsubscribe` returns the numbe
 removed. `TPEVPERSIST` retains a subscription
 when its destination service is unavailable.
 
+`tppost` takes the payload as `Option<&TypedBuffer>`: `None` posts the event
+without a buffer, matching native `tppost(eventname, NULL, 0, flags)`. A
+payload-free delivery gives the subscriber service no request data; its handler
+may return without replying and the dispatch fallback answers the broker, so
+the poster still receives the consumed-subscriber count.
+
+```rust,no_run
+use endurox_rs::{AtmiCtx, TpEvCtl, TPEVSERVICE};
+
+fn publish(ctx: &AtmiCtx) -> Result<(), Box<dyn std::error::Error>> {
+    // Subscribe: matching events are delivered to the service named in `name1`.
+    let mut ctl = TpEvCtl::default();
+    ctl.set_name1("LEDGER_EVENT")?.set_flags(TPEVSERVICE);
+    let subscription = ctx.tpsubscribe("^PAYMENT_", None, &ctl, 0)?;
+
+    // Publish with a payload ...
+    let fld = ctx.bfldid("T_STRING_FLD")?;
+    let mut event = ctx.tpalloc_ubf(1024)?;
+    event.bchg(fld, 0, "posted", true)?;
+    assert_eq!(ctx.tppost("PAYMENT_POSTED", Some(&event), 0)?, 1);
+
+    // ... or without one, for payload-free notifications. Both deliveries
+    // reach the subscriber.
+    assert_eq!(ctx.tppost("PAYMENT_POSTED", None, 0)?, 1);
+
+    // Unsubscribe; posts afterwards consume nothing.
+    assert_eq!(ctx.tpunsubscribe(subscription, 0)?, 1);
+    assert_eq!(ctx.tppost("PAYMENT_POSTED", None, 0)?, 0);
+    Ok(())
+}
+```
+
 Request logging uses `AtmiCtx::tplogsetreqfile(data, filename, filesvc)`, with optional
 parameters. A UBF carries the request filename; a filename service can replace it,
 including on a service failure. Use `tploggetbufreqfile`/`tplogdelbufreqfile` for that
