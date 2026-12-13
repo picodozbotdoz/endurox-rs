@@ -32,19 +32,31 @@ re-derivation.
 
 ### 1.2 mqueue headroom and foreign-domain safety
 
-Enduro/X opens several POSIX mqueues per process. Two hard limits:
+Enduro/X opens several POSIX mqueues per process. Three hard limits were
+observed on this box (2026-12-13, kernel 6.12):
 
-- `/proc/sys/fs/mqueue/max_queues` — system-wide queue count (currently **8**).
-- `/proc/sys/fs/mqueue/msgsize_max` — per-message size (currently 1049600;
-  the suite provisions `msgsizemax=40000`, fine).
+- **`RLIMIT_MSGQUEUE` (ulimit -q), default 819200 bytes** — the *primary*
+  EMFILE source: Enduro/X reserves `maxmsg × msgsize` bytes per queue
+  against it, and the suite provisions 10 × 40000 = **400 KB per queue**, so
+  the default budget fails at the first or second queue open. Fix (the
+  established `modal/planb/run_local.sh:85-91` pattern): raise the limit on
+  the shell itself before any xadmin/client invocation — children inherit:
+  ```bash
+  sudo -n prlimit --msgqueue=unlimited:unlimited --pid $$
+  ```
+- `/proc/sys/fs/mqueue/queues_max` — system-wide queue count (10000 here;
+  the file is `queues_max`, not `max_queues`).
+- `/proc/sys/fs/mqueue/msgsize_max` — per-message size (1049600; the suite's
+  `msgsizemax=40000` fits).
 
 Check occupancy **before** starting:
 
 ```bash
-cat /proc/sys/fs/mqueue/max_queues
-ls /dev/mqueue | wc -l          # queues currently open system-wide
-ls /dev/mqueue | head           # prefix shows the owning domain (e.g. finledger,*)
-pgrep -af ndrxd                 # each ndrxd prints its own -k <rndk> key
+ulimit -q                      # RLIMIT_MSGQUEUE of the invoking shell
+cat /proc/sys/fs/mqueue/queues_max
+ls /dev/mqueue | wc -l         # queues currently open system-wide
+ls /dev/mqueue | head          # prefix shows the owning domain (e.g. finledger,*)
+pgrep -af ndrxd                # each ndrxd prints its own -k <rndk> key
 ```
 
 Rules:
@@ -52,12 +64,13 @@ Rules:
 - **Never stop another lane's domain.** A running `ndrxd -k finledger-rndk-*`
   belongs to another workstream; do not `xadmin stop` it, do not kill it, do
   not `ipcrm` its resources. Wait for it to exit, or ask the orchestrator to
-  have its owner tear it down.
-- If `ls /dev/mqueue | wc -l` plus the ~10 queues this suite needs would
-  exceed `max_queues`, the boot **will** fail (next bullet) — wait or ask;
-  do not work around it by touching the foreign domain.
-- Root may raise the limit one-time: `sysctl -w fs.mqueue.max_queues=256`
-  (persist per site policy). Ask, do not assume.
+  have its owner tear it down. (With the prlimit fix above, a foreign domain
+  no longer blocks local boots — the budget is per shell.)
+- The ZCode **agent sandbox blocks `mq_open` outright** (verified: a minimal
+  C probe returns EMFILE for a valid name with 4 fds open and default
+  rlimits, while the identical call succeeds as the same user once the shell
+  runs unsandboxed). Run the domain boot and scenarios **outside the agent
+  sandbox** (Plan-B runner style).
 
 ### 1.3 Failure signature to recognize
 
@@ -142,13 +155,16 @@ is a real compile failure of the suite crate — fix before proceeding.
 
 ## 3. Domain boot (local, Plan B)
 
-All commands in one shell; `settest1` exports `NDRX_APPHOME`/`NDRX_CCONFIG`
-for everything after it. Mirrors `tests/01_server_api/run.sh` minus the
+All commands in one shell; the `prlimit` line raises `RLIMIT_MSGQUEUE` for
+the shell and every child (§1.2 — repeat it in every invocation batch that
+opens queues); `settest1` exports `NDRX_APPHOME`/`NDRX_CCONFIG` for
+everything after it. Mirrors `tests/01_server_api/run.sh` minus the
 `cargo build` (binaries come from §2):
 
 ```bash
 SUITE=/home/doz/wb-workdir/tx-doz-dev/worktrees/agent-02/endurox-rs/tests/01_server_api
 cd "$SUITE" || exit 1
+sudo -n prlimit --msgqueue=unlimited:unlimited --pid $$ || { echo PRLIMIT_FAILED; exit 1; }
 mkdir -p log bin ubftab
 cp /tmp/itbins/it-XXXX/rs_it_server bin/rs_it_server
 cp /tmp/itbins/it-XXXX/rs_it_client bin/rs_it_client
@@ -168,6 +184,23 @@ sleep 2
 
 Provision success prints `Provision succeed!`; `xadmin start -y` must reach
 `Boot completed`/no ERROR before the scenarios. Any failure: see §1.3.
+
+Two operational caveats learned on the first execution:
+
+- Stop the domain **before** replacing `bin/rs_it_server`: copying over the
+  executable of a running server fails with `Text file busy`, and a mixed
+  old-server/new-client run fails every call with field mismatches.
+- A failed `events` run aborts before `tpunsubscribe` and leaves the
+  subscription registered. The broker dedups delivery **per service**, so
+  with a stale subscription present the next run can deliver to the stale
+  one and its count asserts fail. Restart the domain before re-running
+  `events` after any failure.
+
+Known stock-image limitation: `dispatch-threads` expects two dispatch
+workers (`mindispatchthreads=2` in `conf/ndrxconfig.xml`), but the 8.0.10-2
+deb does not pre-spawn them — the scenario reports `expected two libatmisrv
+worker threads, got ThreadId(1)` even under concurrent load. Not a bindings
+failure; it needs a build that pre-spawns dispatch threads.
 
 ## 4. Scenarios
 
@@ -261,3 +294,26 @@ from (§2 first command), the `it-XXXX` artifact tag, per-scenario exit codes
 compile-side gate stays `check --all-targets` in both feature sets
 (default; `ctx-send,tokio,async-io`) — runtime validation complements, never
 replaces, the gate.
+
+### 6.1 First execution record (2026-12-13)
+
+- Bindings commit `42824bd` (includes the §1.2/§3 prerequisites discovered
+  by this run); export run `ap-1kCHGF5pBa0mCnTF8xwzFK` (tag `it-0821`,
+  pre-fix) and `ap-qvDqAZwstdKBZed72Ap4GS` (tag `it-fixed-0833`, with the
+  ubf_fields parser fix).
+- The first pass exposed **two real findings**, both fixed in-repo before
+  the green run: (1) the `RLIMIT_MSGQUEUE` prerequisite documented in §1.2 —
+  the earlier EMFILE was never foreign-domain occupancy; (2) the
+  `ubf_fields/build.rs` field-id parser bug (every constant was `32`) fixed
+  by `42824bd` — until that fix, every ubf_fields-based IT scenario ran
+  degenerately on stock installs, and `events` passing had been
+  coincidental (name-independent field collapse).
+- Green run on a clean domain: `tpcall` 0, **`events` 0** (posts 4,
+  deliveries 2 — payload and payload-free, `RS_IT_EVENTCOUNT` polls 2),
+  `reply-types` 0 (with the expected DLM skip line), plus `inner-ubf`,
+  `tpforward`, `tpacall-getany`, `inplace`, `no-reply`, `reply-new`,
+  `dynamic-advertise` all 0. `dispatch-threads` fails per the stock
+  limitation above.
+- Teardown verified: both servers shut down cleanly, no `test1` queues, no
+  key-44000 SysV segments/semaphores, no suite processes; the foreign
+  finledger domain (restarted by its own lane meanwhile) was left untouched.
