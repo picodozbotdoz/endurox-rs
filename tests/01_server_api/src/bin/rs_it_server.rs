@@ -241,6 +241,9 @@ fn rs_it_init(ctx: &AtmiCtx, _args: &[String]) -> AtmiResult<()> {
     ctx.tpadvertise("RS_IT_REPLY_UNTAKEN", rs_it_reply_untaken)?;
     ctx.tpadvertise("RS_IT_NO_REPLY_KEPT", rs_it_no_reply_kept)?;
     ctx.tpadvertise("RS_IT_NO_REPLY_TAKEN", rs_it_no_reply_taken)?;
+    ctx.tpadvertise("RS_IT_PANIC_OWNED", rs_it_panic_owned)?;
+    ctx.tpadvertise("RS_IT_PANIC_CONSUMED", rs_it_panic_consumed)?;
+    ctx.tpadvertise("RS_IT_CARRAY_ECHO", rs_it_carray_echo)?;
     Ok(())
 }
 
@@ -471,6 +474,35 @@ fn rs_it_no_reply_kept(_ctx: &AtmiCtx, _svc: &mut TpSvcInfo<'_>) {}
 /// finds no request left and replies with a fresh empty buffer.
 fn rs_it_no_reply_taken(_ctx: &AtmiCtx, svc: &mut TpSvcInfo<'_>) {
     let _ = svc.take_data_ubf();
+}
+
+/// Panics while the request is still owned by the dispatcher: the panic
+/// guard catches the unwind and the fallback fails the call WITH the
+/// untouched request, so the caller still sees the original fields.
+fn rs_it_panic_owned(_ctx: &AtmiCtx, _svc: &mut TpSvcInfo<'_>) {
+    panic!("rs_it_panic_owned: deliberate panic with the request still owned");
+}
+
+/// Takes the request and edits it, then panics: the taken buffer is freed
+/// exactly once during the unwind, and the fallback replies with a fresh
+/// empty buffer (neither the request nor the half-done edit leaks out).
+fn rs_it_panic_consumed(_ctx: &AtmiCtx, svc: &mut TpSvcInfo<'_>) {
+    let mut ubf = svc.take_data_ubf().expect("request buffer present");
+    let _ = ubf.bchg(
+        ubf_fields::T_STRING_2_FLD,
+        0,
+        UbfValue::String("HALF-DONE".to_string()),
+        true,
+    );
+    panic!("rs_it_panic_consumed: deliberate panic after taking the request");
+}
+
+/// Echoes a CARRAY request byte for byte: proves the dispatcher keeps
+/// serving after the panics above and that non-UBF buffers round-trip.
+fn rs_it_carray_echo(ctx: &AtmiCtx, svc: &mut TpSvcInfo<'_>) {
+    if let Some(data) = svc.take_data() {
+        ctx.tpreturn(TpReturnStatus::Success, 0, data, 0);
+    }
 }
 
 fn rs_it_inplace(ctx: &AtmiCtx, svc: &mut TpSvcInfo<'_>) {

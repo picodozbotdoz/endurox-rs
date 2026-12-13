@@ -35,6 +35,7 @@ fn run() -> Result<(), String> {
         "reply-types" => return run_reply_types(&ctx),
         "inplace" => return run_inplace(&ctx),
         "no-reply" => return run_no_reply(&ctx),
+        "panic" => return run_panic(&ctx),
         other => return Err(format!("unknown integration scenario `{other}`")),
     };
 
@@ -390,6 +391,63 @@ fn run_no_reply(ctx: &AtmiCtx) -> Result<(), String> {
         }
         Err(e) => Err(format!("expected an empty reply queue, got {e}")),
     }
+}
+
+/// Service panics must fail the call cleanly (TPESVCFAIL), never take the
+/// server down: a panic with the request still owned returns the request,
+/// a panic after taking it returns a fresh empty buffer, repeated panics
+/// leave dispatch healthy, and a CARRAY echo round-trips afterwards.
+fn run_panic(ctx: &AtmiCtx) -> Result<(), String> {
+    let req_fld = ubf_fields::T_STRING_FLD;
+    let rsp_fld = ubf_fields::T_STRING_2_FLD;
+    let req = build_echo_request(ctx, "HELLO")?;
+
+    for round in 1..=3 {
+        let mut rsp = ctx
+            .tpalloc_ubf(1024)
+            .map_err(|e| format!("reply tpalloc_ubf failed: {e}"))?;
+        let err = ctx
+            .tpcall("RS_IT_PANIC_OWNED", &req, &mut rsp, 0)
+            .expect_err("panicking handler unexpectedly succeeded");
+        if err.code != AtmiError::TPESVCFAIL {
+            return Err(format!("round {round}: owned panic gave {err}, want TPESVCFAIL"));
+        }
+        assert_response(&rsp, req_fld, "HELLO")?;
+
+        let err = ctx
+            .tpcall("RS_IT_PANIC_CONSUMED", &req, &mut rsp, 0)
+            .expect_err("panicking handler unexpectedly succeeded");
+        if err.code != AtmiError::TPESVCFAIL {
+            return Err(format!("round {round}: consumed panic gave {err}, want TPESVCFAIL"));
+        }
+        if rsp.bget_string(req_fld, 0).is_ok() || rsp.bget_string(rsp_fld, 0).is_ok() {
+            return Err(format!("round {round}: consumed-panic reply leaked request data"));
+        }
+    }
+
+    // The same server process is still dispatching normally.
+    let mut rsp = ctx
+        .tpalloc_ubf(1024)
+        .map_err(|e| format!("reply tpalloc_ubf failed: {e}"))?;
+    ctx.tpcall("RS_IT_ECHO", &req, &mut rsp, 0)
+        .map_err(|e| format!("echo after panics failed: {e}"))?;
+    assert_response(&rsp, rsp_fld, "RUST-SERVER:HELLO")?;
+
+    // CARRAY round-trip with embedded NUL and high bytes.
+    let payload: &[u8] = b"\x00rust\xffcarray\x00echo\x7f";
+    let carray = ctx
+        .tpalloc_carray(payload)
+        .map_err(|e| format!("tpalloc_carray failed: {e}"))?;
+    let mut out = ctx
+        .tpalloc("CARRAY", "", 64)
+        .map_err(|e| format!("reply tpalloc CARRAY failed: {e}"))?;
+    ctx.tpcall("RS_IT_CARRAY_ECHO", &carray, &mut out, 0)
+        .map_err(|e| format!("carray echo failed: {e}"))?;
+    if out.as_bytes() != payload {
+        return Err(format!("carray echo mismatch: {:?}", out.as_bytes()));
+    }
+    ctx.tpterm().map_err(|e| format!("tpterm failed: {e}"))?;
+    Ok(())
 }
 
 fn build_echo_request<'a>(ctx: &'a AtmiCtx, value: &str) -> Result<TypedUbf<'a>, String> {
